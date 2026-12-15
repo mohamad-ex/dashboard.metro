@@ -1,0 +1,2507 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سامانه هوشمند مدیریت عملکرد پروژه و تحلیل شاخص‌های کلیدی</title>
+
+  <!-- فونت فارسی Vazirmatn -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- React 18 & ReactDOM 18 (UMD - بدون نیاز به Build جهت اجرای مستقیم روی GitHub Pages) -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+
+  <!-- Babel Standalone جهت کامپایل JSX در مرورگر -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+
+  <!-- Chart.js جهت رسم نمودارهای تعاملی (S-Curve، EVM، جریان نقد، پارتو، راداری) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    @media print {
+      aside, header, .no-print {
+        display: none !important;
+      }
+      main {
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      body {
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <!-- وضعیت بارگذاری اولیه قبل از مانت شدن React -->
+    <div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0A192F;color:#fff;flex-direction:column;gap:12px;">
+      <div style="width:42px;height:42px;border:4px solid #1e293b;border-top-color:#38bdf8;border-radius:50%;animation:spin 1s linear infinite;"></div>
+      <div style="font-size:14px;font-weight:700;">در حال بارگذاری سامانه هوشمند مدیریت عملکرد پروژه...</div>
+    </div>
+    <style>@keyframes spin { to { transform: rotate(360deg); } }</style>
+  </div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect, useRef } = React;
+
+    // ============================================================================
+    // ۰. آیکون‌های برداری داخلی (Inline SVG) جهت اجرا بدون وابستگی خارجی
+    // ============================================================================
+    const SvgIcon = ({ children, className = 'w-4 h-4' }) => (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={className}
+      >
+        {children}
+      </svg>
+    );
+
+    const Icons = {
+      Dashboard: (p) => <SvgIcon {...p}><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></SvgIcon>,
+      Briefcase: (p) => <SvgIcon {...p}><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></SvgIcon>,
+      Calendar: (p) => <SvgIcon {...p}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></SvgIcon>,
+      Banknote: (p) => <SvgIcon {...p}><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></SvgIcon>,
+      FileCode: (p) => <SvgIcon {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></SvgIcon>,
+      HardHat: (p) => <SvgIcon {...p}><path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6h0"/><path d="M14 6h0a6 6 0 0 1 6 6v3"/></SvgIcon>,
+      Users: (p) => <SvgIcon {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></SvgIcon>,
+      Shield: (p) => <SvgIcon {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></SvgIcon>,
+      AlertTriangle: (p) => <SvgIcon {...p}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></SvgIcon>,
+      Refresh: (p) => <SvgIcon {...p}><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></SvgIcon>,
+      Compass: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></SvgIcon>,
+      Award: (p) => <SvgIcon {...p}><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></SvgIcon>,
+      FileText: (p) => <SvgIcon {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></SvgIcon>,
+      Database: (p) => <SvgIcon {...p}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></SvgIcon>,
+      UploadCloud: (p) => <SvgIcon {...p}><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></SvgIcon>,
+      Settings: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></SvgIcon>,
+      Menu: (p) => <SvgIcon {...p}><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></SvgIcon>,
+      X: (p) => <SvgIcon {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></SvgIcon>,
+      Upload: (p) => <SvgIcon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></SvgIcon>,
+      Download: (p) => <SvgIcon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></SvgIcon>,
+      Plus: (p) => <SvgIcon {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></SvgIcon>,
+      Lock: (p) => <SvgIcon {...p}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></SvgIcon>,
+      Unlock: (p) => <SvgIcon {...p}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></SvgIcon>,
+      TrendUp: (p) => <SvgIcon {...p}><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></SvgIcon>,
+      TrendDown: (p) => <SvgIcon {...p}><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></SvgIcon>,
+      Activity: (p) => <SvgIcon {...p}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></SvgIcon>,
+      Minus: (p) => <SvgIcon {...p}><line x1="5" y1="12" x2="19" y2="12"/></SvgIcon>,
+      AlertCircle: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></SvgIcon>,
+      CheckCircle: (p) => <SvgIcon {...p}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></SvgIcon>,
+      XCircle: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></SvgIcon>,
+      Search: (p) => <SvgIcon {...p}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></SvgIcon>,
+      Printer: (p) => <SvgIcon {...p}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></SvgIcon>,
+      Play: (p) => <SvgIcon {...p}><polygon points="5 3 19 12 5 21 5 3"/></SvgIcon>,
+      Trash: (p) => <SvgIcon {...p}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></SvgIcon>,
+      Info: (p) => <SvgIcon {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></SvgIcon>,
+      Image: (p) => <SvgIcon {...p}><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></SvgIcon>,
+      Link: (p) => <SvgIcon {...p}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></SvgIcon>,
+      Maximize: (p) => <SvgIcon {...p}><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></SvgIcon>,
+      Copy: (p) => <SvgIcon {...p}><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></SvgIcon>,
+      Check: (p) => <SvgIcon {...p}><polyline points="20 6 9 17 4 12"/></SvgIcon>,
+      Sparkles: (p) => <SvgIcon {...p}><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></SvgIcon>,
+      ChevronDown: (p) => <SvgIcon {...p}><polyline points="6 9 12 15 18 9"/></SvgIcon>,
+      ChevronUp: (p) => <SvgIcon {...p}><polyline points="18 15 12 9 6 15"/></SvgIcon>,
+    };
+
+    // ============================================================================
+    // ۱. ابزارهای فارسی‌سازی، فرمت اعداد، تبدیل ارز و ورود/خروج فایل
+    // ============================================================================
+    const FA_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+
+    function toFaNum(input) {
+      if (input === null || input === undefined) return 'فاقد اطلاعات کافی';
+      return String(input).replace(/\d/g, (d) => FA_DIGITS[Number(d)]);
+    }
+
+    function formatNum(val, decimals = 1) {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return 'فاقد اطلاعات کافی';
+      const fixed = Number(val).toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: decimals,
+      });
+      return toFaNum(fixed);
+    }
+
+    const CURRENCY_META = {
+      IRT: { label: 'میلیون تومان', symbol: 'م.تومان', rateFromIRT: 1 },
+      IRR: { label: 'میلیون ریال', symbol: 'م.ریال', rateFromIRT: 10 },
+      USD: { label: 'دلار آمریکا', symbol: 'دلار', rateFromIRT: 0.000016 },
+      EUR: { label: 'یورو', symbol: 'یورو', rateFromIRT: 0.000015 },
+    };
+
+    function convertMoney(amount, fromCurrency, toCurrency) {
+      if (amount === null || amount === undefined || Number.isNaN(Number(amount))) return null;
+      if (fromCurrency === toCurrency) return Number(amount);
+      const fromMeta = CURRENCY_META[fromCurrency];
+      const toMeta = CURRENCY_META[toCurrency];
+      if (!fromMeta || !toMeta || !fromMeta.rateFromIRT || !toMeta.rateFromIRT) return null;
+      return (Number(amount) / fromMeta.rateFromIRT) * toMeta.rateFromIRT;
+    }
+
+    function formatMoney(amount, fromCurrency, displayCurrency) {
+      if (amount === null || amount === undefined) return 'فاقد اطلاعات کافی';
+      const converted = convertMoney(amount, fromCurrency, displayCurrency);
+      if (converted === null) return 'خطای نرخ تبدیل ارز';
+      const sym = CURRENCY_META[displayCurrency]?.symbol || displayCurrency;
+      return `${formatNum(converted, displayCurrency === 'USD' || displayCurrency === 'EUR' ? 2 : 0)} ${sym}`;
+    }
+
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {
+        console.warn('Copy fallback failed', e);
+      }
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCSVWithBOM(rows, filename) {
+      if (!rows || rows.length === 0) return;
+      const headers = Object.keys(rows[0]);
+      const escapeCell = (val) => {
+        if (val === null || val === undefined) return '';
+        const str = String(val);
+        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+          return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+      };
+      const csvLines = [
+        headers.join(','),
+        ...rows.map((row) => headers.map((h) => escapeCell(row[h])).join(',')),
+      ];
+      downloadFile('\uFEFF' + csvLines.join('\r\n'), filename, 'text/csv;charset=utf-8;');
+    }
+
+    function parseCSVText(text) {
+      const clean = text.replace(/^\uFEFF/, '').trim();
+      if (!clean) return { headers: [], rows: [] };
+      const lines = clean.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const parseLine = (line) => {
+        const res = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (ch === '"') { inQuotes = !inQuotes; }
+          else if (ch === ',' && !inQuotes) { res.push(cur.trim()); cur = ''; }
+          else { cur += ch; }
+        }
+        res.push(cur.trim());
+        return res;
+      };
+      const headers = parseLine(lines[0]);
+      const rows = lines.slice(1).map((line) => {
+        const vals = parseLine(line);
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = vals[idx] !== undefined ? vals[idx] : ''; });
+        return obj;
+      });
+      return { headers, rows };
+    }
+
+    const COLUMN_ALIASES = {
+      period_key: ['period_key', 'period', 'ماه', 'دوره', 'دوره_گزارش'],
+      wbs_code: ['wbs_code', 'wbs', 'کد_ساختار', 'کد_بسته_کاری'],
+      wbs_name: ['wbs_name', 'نام_بسته_کاری', 'عنوان_فعالیت', 'activity_name'],
+      weight_pct: ['weight_pct', 'weight', 'وزن', 'وزن_مصوب'],
+      planned_physical_pct: ['planned_physical_pct', 'planned_pct', 'پیشرفت_برنامه_ای'],
+      actual_physical_pct: ['actual_physical_pct', 'actual_pct', 'پیشرفت_واقعی'],
+      pv: ['pv', 'planned_value', 'ارزش_برنامه_ریزی_شده'],
+      ev: ['ev', 'earned_value', 'ارزش_کسب_شده'],
+      ac: ['ac', 'actual_cost', 'هزینه_واقعی'],
+      currency: ['currency', 'ارز', 'واحد_پول'],
+    };
+
+    function autoMapColumn(header) {
+      const norm = header.toLowerCase().trim();
+      for (const [stdKey, aliases] of Object.entries(COLUMN_ALIASES)) {
+        if (aliases.some((a) => a.toLowerCase() === norm)) return stdKey;
+      }
+      return '';
+    }
+
+    // ============================================================================
+    // ۲. کامپوننت نمودارسازی پایدار با Chart.js
+    // ============================================================================
+    function ChartBox({ type, data, options = {}, heightClass = 'h-72' }) {
+      const canvasRef = useRef(null);
+      const chartRef = useRef(null);
+
+      useEffect(() => {
+        if (!canvasRef.current || !window.Chart) return;
+        if (chartRef.current) {
+          chartRef.current.destroy();
+        }
+        const ctx = canvasRef.current.getContext('2d');
+        chartRef.current = new window.Chart(ctx, {
+          type,
+          data,
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                rtl: true,
+                labels: {
+                  font: { family: 'Vazirmatn, Tahoma, sans-serif', size: 11 },
+                  usePointStyle: true,
+                },
+              },
+              tooltip: {
+                rtl: true,
+                titleFont: { family: 'Vazirmatn, Tahoma, sans-serif', size: 12 },
+                bodyFont: { family: 'Vazirmatn, Tahoma, sans-serif', size: 11 },
+              },
+              ...(options.plugins || {}),
+            },
+            scales: options.scales,
+            ...options,
+          },
+        });
+        return () => {
+          if (chartRef.current) chartRef.current.destroy();
+        };
+      }, [type, JSON.stringify(data), JSON.stringify(options)]);
+
+      return (
+        <div className={`relative w-full ${heightClass}`}>
+          <canvas ref={canvasRef}></canvas>
+        </div>
+      );
+    }
+
+    // ============================================================================
+    // ۳. کاتالوگ ۲۹ مؤلفه IPMA ICB4 و ۶ اصل PMBOK 8
+    // ============================================================================
+    const IPMA_29_CATALOG = [
+      { code: 'PER-01', domainKey: 'Perspective', titleFa: 'راهبرد (Strategy)' },
+      { code: 'PER-02', domainKey: 'Perspective', titleFa: 'حکمرانی، ساختارها و فرآیندها (Governance)' },
+      { code: 'PER-03', domainKey: 'Perspective', titleFa: 'انطباق با قوانین و استانداردها (Compliance)' },
+      { code: 'PER-04', domainKey: 'Perspective', titleFa: 'قدرت و منافع (Power & Interests)' },
+      { code: 'PER-05', domainKey: 'Perspective', titleFa: 'فرهنگ و ارزش‌ها (Culture & Values)' },
+      { code: 'PPL-01', domainKey: 'People', titleFa: 'خوداندیشی و خودمدیریتی (Self-Reflection)' },
+      { code: 'PPL-02', domainKey: 'People', titleFa: 'درستکاری و قابلیت اعتماد (Integrity)' },
+      { code: 'PPL-03', domainKey: 'People', titleFa: 'ارتباطات فردی (Personal Communication)' },
+      { code: 'PPL-04', domainKey: 'People', titleFa: 'روابط و تعاملات (Relations & Engagement)' },
+      { code: 'PPL-05', domainKey: 'People', titleFa: 'رهبری (Leadership)' },
+      { code: 'PPL-06', domainKey: 'People', titleFa: 'کار تیمی (Teamwork)' },
+      { code: 'PPL-07', domainKey: 'People', titleFa: 'تعارض و مدیریت بحران (Conflict & Crisis)' },
+      { code: 'PPL-08', domainKey: 'People', titleFa: 'خلاقیت و نوآوری (Resourcefulness)' },
+      { code: 'PPL-09', domainKey: 'People', titleFa: 'مذاکره (Negotiation)' },
+      { code: 'PPL-10', domainKey: 'People', titleFa: 'نتیجه‌گرایی (Results Orientation)' },
+      { code: 'PRC-01', domainKey: 'Practice', titleFa: 'طراحی پروژه (Project Design)' },
+      { code: 'PRC-02', domainKey: 'Practice', titleFa: 'الزامات و اهداف (Requirements)' },
+      { code: 'PRC-03', domainKey: 'Practice', titleFa: 'محدوده (Scope)' },
+      { code: 'PRC-04', domainKey: 'Practice', titleFa: 'زمان (Time)' },
+      { code: 'PRC-05', domainKey: 'Practice', titleFa: 'سازمان و اطلاعات (Organisation)' },
+      { code: 'PRC-06', domainKey: 'Practice', titleFa: 'کیفیت (Quality)' },
+      { code: 'PRC-07', domainKey: 'Practice', titleFa: 'امور مالی (Finance)' },
+      { code: 'PRC-08', domainKey: 'Practice', titleFa: 'منابع (Resources)' },
+      { code: 'PRC-09', domainKey: 'Practice', titleFa: 'تدارکات و مشارکت (Procurement)' },
+      { code: 'PRC-10', domainKey: 'Practice', titleFa: 'برنامه‌ریزی و کنترل (Plan & Control)' },
+      { code: 'PRC-11', domainKey: 'Practice', titleFa: 'ریسک و فرصت (Risk & Opportunity)' },
+      { code: 'PRC-12', domainKey: 'Practice', titleFa: 'ذی‌نفعان (Stakeholders)' },
+      { code: 'PRC-13', domainKey: 'Practice', titleFa: 'تغییر و تحول (Change)' },
+      { code: 'PRC-14', domainKey: 'Practice', titleFa: 'انتخاب و ایجاد توازن (Select & Balance)' },
+    ];
+
+    const PMBOK8_PRINCIPLES = [
+      { id: 'P1', title: 'نگرش کل‌نگر به پروژه (Holistic View)', desc: 'هم‌افزایی میان زمان، هزینه، کیفیت، ذی‌نفعان و محیط بیرونی پروژه.' },
+      { id: 'P2', title: 'تمرکز بر ارزش‌آفرینی (Focus on Value)', desc: 'اولویت‌بندی خروجی‌هایی که بیشترین ارزش اقتصادی و راهبردی را تولید می‌کنند.' },
+      { id: 'P3', title: 'نهادینه‌سازی کیفیت در فرآیندها و خروجی‌ها (Embed Quality)', desc: 'پیشگیری از دوباره‌کاری و کنترل کیفیت در مبدأ اجرا.' },
+      { id: 'P4', title: 'رهبری مسئولانه و پاسخ‌گو (Accountable Leadership)', desc: 'تصمیم‌گیری به‌موقع، شفافیت در گزارش‌دهی و پاسخ‌گویی مدیران.' },
+      { id: 'P5', title: 'توجه به پایداری (Integrate Sustainability)', desc: 'کاهش ضایعات مصالح، ایمنی پایدار (HSE) و مصرف بهینه منابع.' },
+      { id: 'P6', title: 'ایجاد فرهنگ توانمندساز (Build Empowered Culture)', desc: 'مشارکت تیم در پیشنهادهای کایزن، ایمنی روانی و یادگیری مستمر.' },
+    ];
+
+    // ============================================================================
+    // ۴. داده‌های نمونه اولیه (اطلاعات آزمایشی - جدا از داده‌های واقعی)
+    // ============================================================================
+    function buildInitialDemoData() {
+      const createIpmaScores = (baseOffset = 0) =>
+        IPMA_29_CATALOG.map((item, idx) => {
+          const score = Math.min(5, Math.max(2, Number((3.4 + ((idx * 7) % 15) * 0.1 + baseOffset).toFixed(1))));
+          return {
+            code: item.code,
+            score,
+            target: 4.2,
+            evaluator: 'ارزیاب رسمی IPMA (آزمایشی)',
+            evidence: `مستند ارزیابی دوره ۱۴۰۵ و صورت‌جلسه ممیزی ${item.code}`,
+            devAction: score < 4 ? 'برگزاری کارگاه تخصصی و بازنگری ماهانه شواهد' : 'حفظ سطح و انتقال تجربه به تیم',
+          };
+        });
+
+      return [
+        {
+          projectId: 'DEMO-METRO-01',
+          dataSpace: 'demo_sample',
+          code: 'EPC-MT-1405',
+          titleFa: 'پروژه احداث ایستگاه و تونل مترو - خط نمونه',
+          typeFa: 'عمرانی / EPC',
+          employer: 'سازمان حمل‌ونقل ریلی (آزمایشی)',
+          contractor: 'کنسرسیوم مهندسی و ساخت نمونه',
+          baseCurrency: 'IRT',
+          initialContractValue: 1200000,
+          revisedContractValue: 1320000,
+          bac: 1250000,
+          startDate: '۱۴۰۴/۰۱/۱۵',
+          baselineFinishDate: '۱۴۰۶/۰۱/۱۵',
+          forecastFinishDate: '۱۴۰۶/۰۴/۰۵',
+          baselineVersion: 'BL-01 (مصوب ۱۴۰۴/۰۲)',
+          periods: [
+            {
+              periodKey: '1405-01', periodLabel: 'فروردین ۱۴۰۵', dataDate: '۱۴۰۵/۰۱/۳۱', isLocked: true,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی و طراحی تفصیلی', unit: 'مهندسی', weight: 15, plannedPct: 78, actualPct: 72 },
+                { wbsCode: 'WBS-02', nameFa: 'تدارکات و تأمین تجهیزات', unit: 'تدارکات', weight: 25, plannedPct: 45, actualPct: 38 },
+                { wbsCode: 'WBS-03', nameFa: 'حفاری مکانیزه و لاینینگ تونل', unit: 'اجرا', weight: 35, plannedPct: 32, actualPct: 29 },
+                { wbsCode: 'WBS-04', nameFa: 'سازه و معماری ایستگاه', unit: 'اجرا', weight: 25, plannedPct: 24, actualPct: 20 },
+              ],
+              timeProgressPct: 42.0, plannedTimeProgressPct: 42.0, financialProgressPct: 34.5, plannedFinancialProgressPct: 38.0,
+              pv: 495000, ev: 441250, ac: 465000, plannedMonthlyPct: 4.5, actualMonthlyPct: 3.8, criticalPathDelayDays: 28,
+              milestonesPlanned: 10, milestonesAchieved: 8, activitiesCompleted: 45, activitiesOnTime: 36,
+              finance: {
+                approvedBudgetToDate: 495000, actualCostToDate: 465000, submittedInvoices: 430000, certifiedReceivables: 390000,
+                dueReceivables: 370000, collectedReceipts: 310000, overdueReceivables: 60000, currentPayables: 240000,
+                plannedCashFlow: 35000, actualCashFlow: 18000, forecastCashFlow: 22000, avgInvoiceApprovalDays: 24, paymentDelayDays: 18, estimatedRevenue: 1320000,
+              },
+              engineering: { plannedDocs: 320, submittedDocs: 295, approvedDocs: 260, avgDocApprovalDays: 14 },
+              procurement: { plannedDeliveries: 40, onTimeDeliveries: 31, purchasedQty: 1200, wastedQty: 54 },
+              resources: {
+                plannedManHours: 48000, actualManHours: 45200, availableManHours: 50000, overtimeHours: 4100,
+                actualOutput: 6800, outputUnit: 'مترمکعب', laborCost: 92000,
+                availableMachineHours: 3600, productiveMachineHours: 2780, downtimeMachineHours: 520,
+              },
+              qhse: { totalWorkVolume: 6800, reworkVolume: 238, openNCR: 12, closedNCR: 28, recurringDefects: 5, safetyObservations: 19, lti: 0, capaDue: 25, capaClosed: 19 },
+              governance: {
+                compliantItems: 18, totalItems: 20, avgDecisionDays: 9.5, directivesTotal: 22, directivesExecuted: 18,
+                proposedChanges: 10, approvedChanges: 7, plannedReports: 12, onTimeReports: 11, strategicAlignment: 4.1,
+                contractualTotal: 30, contractualMet: 26, stakeholderSatisfaction: 3.6, avgResponseDays: 4.2, commEffectiveness: 78,
+                pendingApprovals: 6, totalApprovals: 28,
+              },
+              kaizen: { submitted: 14, approved: 10, implemented: 7, verified: 6, processEffGainPct: 4.2, cycleTimeRedPct: 5.1, verifiedSaving: 4200, pdcaCompleted: 3, goalsTotal: 10, goalsMet: 7, fiveSScore: 74, avgIssueResolveDays: 11.5 },
+              riskStats: { contingencyAllocated: 65000, contingencyConsumed: 18000, newRisks: 2 },
+            },
+            {
+              periodKey: '1405-02', periodLabel: 'اردیبهشت ۱۴۰۵', dataDate: '۱۴۰۵/۰۲/۳۱', isLocked: true,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی و طراحی تفصیلی', unit: 'مهندسی', weight: 15, plannedPct: 84, actualPct: 79 },
+                { wbsCode: 'WBS-02', nameFa: 'تدارکات و تأمین تجهیزات', unit: 'تدارکات', weight: 25, plannedPct: 52, actualPct: 44 },
+                { wbsCode: 'WBS-03', nameFa: 'حفاری مکانیزه و لاینینگ تونل', unit: 'اجرا', weight: 35, plannedPct: 39, actualPct: 34 },
+                { wbsCode: 'WBS-04', nameFa: 'سازه و معماری ایستگاه', unit: 'اجرا', weight: 25, plannedPct: 30, actualPct: 25 },
+              ],
+              timeProgressPct: 46.0, plannedTimeProgressPct: 46.0, financialProgressPct: 40.2, plannedFinancialProgressPct: 44.5,
+              pv: 562500, ev: 503125, ac: 535000, plannedMonthlyPct: 5.4, actualMonthlyPct: 4.95, criticalPathDelayDays: 34,
+              milestonesPlanned: 12, milestonesAchieved: 9, activitiesCompleted: 54, activitiesOnTime: 42,
+              finance: {
+                approvedBudgetToDate: 562500, actualCostToDate: 535000, submittedInvoices: 498000, certifiedReceivables: 448000,
+                dueReceivables: 420000, collectedReceipts: 345000, overdueReceivables: 75000, currentPayables: 275000,
+                plannedCashFlow: 40000, actualCashFlow: 15000, forecastCashFlow: 20000, avgInvoiceApprovalDays: 27, paymentDelayDays: 21, estimatedRevenue: 1320000,
+              },
+              engineering: { plannedDocs: 340, submittedDocs: 318, approvedDocs: 282, avgDocApprovalDays: 15 },
+              procurement: { plannedDeliveries: 48, onTimeDeliveries: 37, purchasedQty: 1450, wastedQty: 62 },
+              resources: {
+                plannedManHours: 51000, actualManHours: 48600, availableManHours: 52000, overtimeHours: 4800,
+                actualOutput: 7550, outputUnit: 'مترمکعب', laborCost: 99000,
+                availableMachineHours: 3800, productiveMachineHours: 2920, downtimeMachineHours: 580,
+              },
+              qhse: { totalWorkVolume: 7550, reworkVolume: 249, openNCR: 11, closedNCR: 34, recurringDefects: 4, safetyObservations: 22, lti: 0, capaDue: 28, capaClosed: 22 },
+              governance: {
+                compliantItems: 18, totalItems: 20, avgDecisionDays: 10.2, directivesTotal: 25, directivesExecuted: 20,
+                proposedChanges: 12, approvedChanges: 8, plannedReports: 12, onTimeReports: 11, strategicAlignment: 4.0,
+                contractualTotal: 32, contractualMet: 28, stakeholderSatisfaction: 3.5, avgResponseDays: 4.5, commEffectiveness: 76,
+                pendingApprovals: 7, totalApprovals: 30,
+              },
+              kaizen: { submitted: 18, approved: 13, implemented: 10, verified: 8, processEffGainPct: 5.5, cycleTimeRedPct: 6.4, verifiedSaving: 6100, pdcaCompleted: 4, goalsTotal: 10, goalsMet: 7.5, fiveSScore: 77, avgIssueResolveDays: 10.8 },
+              riskStats: { contingencyAllocated: 65000, contingencyConsumed: 22500, newRisks: 3 },
+            },
+            {
+              periodKey: '1405-03', periodLabel: 'خرداد ۱۴۰۵', dataDate: '۱۴۰۵/۰۳/۳۱', isLocked: true,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی و طراحی تفصیلی', unit: 'مهندسی', weight: 15, plannedPct: 90, actualPct: 86 },
+                { wbsCode: 'WBS-02', nameFa: 'تدارکات و تأمین تجهیزات', unit: 'تدارکات', weight: 25, plannedPct: 60, actualPct: 51 },
+                { wbsCode: 'WBS-03', nameFa: 'حفاری مکانیزه و لاینینگ تونل', unit: 'اجرا', weight: 35, plannedPct: 46, actualPct: 41 },
+                { wbsCode: 'WBS-04', nameFa: 'سازه و معماری ایستگاه', unit: 'اجرا', weight: 25, plannedPct: 37, actualPct: 31 },
+              ],
+              timeProgressPct: 50.0, plannedTimeProgressPct: 50.0, financialProgressPct: 45.8, plannedFinancialProgressPct: 51.0,
+              pv: 635000, ev: 571875, ac: 612000, plannedMonthlyPct: 5.8, actualMonthlyPct: 5.5, criticalPathDelayDays: 38,
+              milestonesPlanned: 15, milestonesAchieved: 11, activitiesCompleted: 64, activitiesOnTime: 49,
+              finance: {
+                approvedBudgetToDate: 635000, actualCostToDate: 612000, submittedInvoices: 565000, certifiedReceivables: 510000,
+                dueReceivables: 480000, collectedReceipts: 392000, overdueReceivables: 88000, currentPayables: 310000,
+                plannedCashFlow: 42000, actualCashFlow: 12000, forecastCashFlow: 16000, avgInvoiceApprovalDays: 29, paymentDelayDays: 24, estimatedRevenue: 1320000,
+              },
+              engineering: { plannedDocs: 360, submittedDocs: 342, approvedDocs: 312, avgDocApprovalDays: 13 },
+              procurement: { plannedDeliveries: 56, onTimeDeliveries: 44, purchasedQty: 1680, wastedQty: 65 },
+              resources: {
+                plannedManHours: 54000, actualManHours: 51800, availableManHours: 55000, overtimeHours: 5400,
+                actualOutput: 8250, outputUnit: 'مترمکعب', laborCost: 106000,
+                availableMachineHours: 4000, productiveMachineHours: 3140, downtimeMachineHours: 540,
+              },
+              qhse: { totalWorkVolume: 8250, reworkVolume: 239, openNCR: 9, closedNCR: 41, recurringDefects: 3, safetyObservations: 26, lti: 0, capaDue: 32, capaClosed: 27 },
+              governance: {
+                compliantItems: 19, totalItems: 20, avgDecisionDays: 8.8, directivesTotal: 28, directivesExecuted: 24,
+                proposedChanges: 14, approvedChanges: 10, plannedReports: 12, onTimeReports: 12, strategicAlignment: 4.2,
+                contractualTotal: 35, contractualMet: 31, stakeholderSatisfaction: 3.7, avgResponseDays: 3.8, commEffectiveness: 81,
+                pendingApprovals: 5, totalApprovals: 32,
+              },
+              kaizen: { submitted: 22, approved: 17, implemented: 14, verified: 12, processEffGainPct: 7.4, cycleTimeRedPct: 8.2, verifiedSaving: 9400, pdcaCompleted: 6, goalsTotal: 10, goalsMet: 8.5, fiveSScore: 81, avgIssueResolveDays: 9.2 },
+              riskStats: { contingencyAllocated: 65000, contingencyConsumed: 27500, newRisks: 2 },
+            },
+            {
+              periodKey: '1405-04', periodLabel: 'تیر ۱۴۰۵', dataDate: '۱۴۰۵/۰۴/۳۱', isLocked: false,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی و طراحی تفصیلی', unit: 'مهندسی', weight: 15, plannedPct: 95, actualPct: 92 },
+                { wbsCode: 'WBS-02', nameFa: 'تدارکات و تأمین تجهیزات', unit: 'تدارکات', weight: 25, plannedPct: 68, actualPct: 59 },
+                { wbsCode: 'WBS-03', nameFa: 'حفاری مکانیزه و لاینینگ تونل', unit: 'اجرا', weight: 35, plannedPct: 54, actualPct: 49 },
+                { wbsCode: 'WBS-04', nameFa: 'سازه و معماری ایستگاه', unit: 'اجرا', weight: 25, plannedPct: 44, actualPct: 38 },
+              ],
+              timeProgressPct: 54.0, plannedTimeProgressPct: 54.0, financialProgressPct: 51.6, plannedFinancialProgressPct: 57.5,
+              pv: 712500, ev: 645000, ac: 684000, plannedMonthlyPct: 6.2, actualMonthlyPct: 5.85, criticalPathDelayDays: 35,
+              milestonesPlanned: 18, milestonesAchieved: 14, activitiesCompleted: 76, activitiesOnTime: 61,
+              finance: {
+                approvedBudgetToDate: 712500, actualCostToDate: 684000, submittedInvoices: 640000, certifiedReceivables: 585000,
+                dueReceivables: 540000, collectedReceipts: 455000, overdueReceivables: 85000, currentPayables: 335000,
+                plannedCashFlow: 48000, actualCashFlow: 24000, forecastCashFlow: 26000, avgInvoiceApprovalDays: 25, paymentDelayDays: 19, estimatedRevenue: 1320000,
+              },
+              engineering: { plannedDocs: 380, submittedDocs: 368, approvedDocs: 346, avgDocApprovalDays: 11.5 },
+              procurement: { plannedDeliveries: 64, onTimeDeliveries: 53, purchasedQty: 1920, wastedQty: 67 },
+              resources: {
+                plannedManHours: 56000, actualManHours: 54200, availableManHours: 58000, overtimeHours: 4900,
+                actualOutput: 9120, outputUnit: 'مترمکعب', laborCost: 111000,
+                availableMachineHours: 4200, productiveMachineHours: 3440, downtimeMachineHours: 460,
+              },
+              qhse: { totalWorkVolume: 9120, reworkVolume: 218, openNCR: 7, closedNCR: 49, recurringDefects: 2, safetyObservations: 31, lti: 0, capaDue: 36, capaClosed: 32 },
+              governance: {
+                compliantItems: 19, totalItems: 20, avgDecisionDays: 7.9, directivesTotal: 32, directivesExecuted: 28,
+                proposedChanges: 16, approvedChanges: 12, plannedReports: 12, onTimeReports: 12, strategicAlignment: 4.3,
+                contractualTotal: 38, contractualMet: 35, stakeholderSatisfaction: 3.9, avgResponseDays: 3.2, commEffectiveness: 84,
+                pendingApprovals: 4, totalApprovals: 35,
+              },
+              kaizen: { submitted: 26, approved: 21, implemented: 18, verified: 16, processEffGainPct: 9.2, cycleTimeRedPct: 10.4, verifiedSaving: 13800, pdcaCompleted: 8, goalsTotal: 10, goalsMet: 9, fiveSScore: 85, avgIssueResolveDays: 7.8 },
+              riskStats: { contingencyAllocated: 65000, contingencyConsumed: 31000, newRisks: 1 },
+            },
+          ],
+          activities: [
+            { id: 'ACT-101', wbsCode: 'WBS-01', nameFa: 'تصویب نقشه‌های سازه ایستگاه مرکزی', isCritical: true, isMilestone: true, floatDays: 0, plannedFinish: '۱۴۰۵/۰۳/۱۵', forecastFinish: '۱۴۰۵/۰۴/۰۵', delayDays: 20, status: 'تکمیل با تأخیر' },
+            { id: 'ACT-102', wbsCode: 'WBS-02', nameFa: 'ترخیص قطعات یدکی دستگاه TBM از گمرک', isCritical: true, isMilestone: true, floatDays: 0, plannedFinish: '۱۴۰۵/۰۴/۱۰', forecastFinish: '۱۴۰۵/۰۵/۱۵', delayDays: 35, status: 'در حال اجرا (بحرانی)' },
+            { id: 'ACT-103', wbsCode: 'WBS-03', nameFa: 'حفاری و سگمنت‌گذاری زون B تونل', isCritical: true, isMilestone: false, floatDays: 0, plannedFinish: '۱۴۰۵/۰۶/۲۰', forecastFinish: '۱۴۰۵/۰۷/۲۵', delayDays: 35, status: 'در حال اجرا (بحرانی)' },
+            { id: 'ACT-104', wbsCode: 'WBS-04', nameFa: 'بتن‌ریزی سقف تراز بلیت‌فروشی', isCritical: false, isMilestone: false, floatDays: 12, plannedFinish: '۱۴۰۵/۰۵/۱۰', forecastFinish: '۱۴۰۵/۰۵/۱۸', delayDays: 8, status: 'در حال اجرا' },
+            { id: 'ACT-105', wbsCode: 'WBS-02', nameFa: 'تأمین کابل‌های قدرت فشار متوسط', isCritical: false, isMilestone: true, floatDays: 8, plannedFinish: '۱۴۰۵/۰۵/۲۵', forecastFinish: '۱۴۰۵/۰۵/۲۵', delayDays: 0, status: 'مطابق برنامه' },
+          ],
+          risks: [
+            { id: 'RSK-101', titleFa: 'تأخیر در ترخیص قطعات یدکی TBM و توقف حفاری', category: 'تدارکات', prob: 4, impact: 5, residual: 12, status: 'باز', responsesPlanned: 4, responsesDone: 2, owner: 'واحد تدارکات' },
+            { id: 'RSK-102', titleFa: 'نوسان نرخ ارز و افزایش هزینه خرید تجهیزات برقی', category: 'مالی', prob: 4, impact: 4, residual: 10, status: 'باز', responsesPlanned: 3, responsesDone: 2, owner: 'مدیریت مالی' },
+            { id: 'RSK-103', titleFa: 'برخورد با معارضین تأسیساتی شهری در جبهه ایستگاه', category: 'اجرایی', prob: 3, impact: 4, residual: 6, status: 'در حال کنترل', responsesPlanned: 5, responsesDone: 4, owner: 'مدیریت اجرا' },
+            { id: 'RSK-104', titleFa: 'تأخیر در تأیید صورت‌وضعیت‌ها و کمبود نقدینگی', category: 'مالی', prob: 4, impact: 4, residual: 9, status: 'باز', responsesPlanned: 3, responsesDone: 1, owner: 'مدیریت قراردادها' },
+            { id: 'RSK-105', titleFa: 'نقص کیفیت بتن آماده و افزایش دوباره‌کاری', category: 'کیفیت', prob: 2, impact: 3, residual: 3, status: 'کاهش‌یافته', responsesPlanned: 4, responsesDone: 4, owner: 'کنترل کیفیت' },
+          ],
+          issues: [
+            { id: 'ISS-01', titleFa: 'تکرار تأخیر در ارسال تأییدیه نقشه‌های کارگاهی مشاور', category: 'مهندسی', isRecurring: true, ageDays: 22, status: 'باز', owner: 'واحد مهندسی', rootCause: 'نبود چک‌لیست پیش‌ارسال مدارک', action: 'استقرار چک‌لیست کنترل کیفیت مدارک قبل از ارسال' },
+            { id: 'ISS-02', titleFa: 'توقف مکرر پمپ بتن و بچینگ پلانت در شیفت شب', category: 'ماشین‌آلات', isRecurring: true, ageDays: 15, status: 'در حال اقدام', owner: 'واحد ماشین‌آلات', rootCause: 'نقص برنامه نگهداری پیشگیرانه (PM)', action: 'اجرای برنامه PM هفتگی و تأمین قطعات مصرفی بحرانی' },
+            { id: 'ISS-03', titleFa: 'طولانی شدن چرخه رسیدگی به صورت‌وضعیت ماهانه', category: 'مالی', isRecurring: true, ageDays: 31, status: 'باز', owner: 'دفتر فنی و مالی', rootCause: 'ارسال ناقص مستندات متره و برآورد', action: 'استانداردسازی بسته صورت‌وضعیت و ممیزی پیش‌ارسال' },
+          ],
+          kaizenFiveWhys: [
+            {
+              id: 'FW-01',
+              problem: 'توقف ۳۵ روزه بالقوه در مسیر بحرانی حفاری به دلیل تأخیر قطعات TBM',
+              whys: [
+                'چرا ۱: قطعات مصرفی کاترهد به‌موقع به کارگاه نرسید.',
+                'چرا ۲: فرآیند ثبت سفارش و تخصیص ارز با تأخیر آغاز شد.',
+                'چرا ۳: نقطه سفارش مجدد (Reorder Point) در انبار تعریف نشده بود.',
+                'چرا ۴: سیستم انبارداری به برنامه مصرف ماهانه حفاری متصل نبود.',
+                'چرا ۵: دستورالعمل یکپارچه کنترل موجودی قطعات بحرانی وجود نداشت.',
+              ],
+              countermeasure: 'تعریف نقطه سفارش ایمنی (Safety Stock) برای ۳۰ قطعه بحرانی و اتصال گزارش مصرف هفتگی TBM به تدارکات.',
+              pdcaStage: 'Check',
+              lessonLearned: 'برای تجهیزات تک‌منبعی و گلوگاهی، باید حداقل ذخیره ۶۰ روزه در قرارداد تدارکات لحاظ شود.',
+            },
+          ],
+          ipmaAssessments: createIpmaScores(0),
+          images: [
+            {
+              id: 'IMG-DEMO-01',
+              url: 'https://placehold.co/640x360/0A192F/38BDF8?text=TBM+Tunnel+Excavation+(Demo)',
+              caption: 'پیشرفت حفاری مکانیزه و نصب سگمنت‌های زون B (تصویر نمونه آزمایشی)',
+              tag: 'حفاری تونل',
+              date: '۱۴۰۵/۰۴/۲۸',
+              isDemo: true,
+            },
+            {
+              id: 'IMG-DEMO-02',
+              url: 'https://placehold.co/640x360/112240/10B981?text=Station+Concrete+Structure+(Demo)',
+              caption: 'عملیات آرماتوربندی و بتن‌ریزی سقف ایستگاه مرکزی (تصویر نمونه آزمایشی)',
+              tag: 'پیشرفت کارگاهی',
+              date: '۱۴۰۵/۰۴/۲۵',
+              isDemo: true,
+            },
+            {
+              id: 'IMG-DEMO-03',
+              url: 'https://placehold.co/640x360/1E293B/F59E0B?text=Engineering+Profile+Drawing+(Demo)',
+              caption: 'پروفیل طولی و پایش نشست زمین در محدوده ایستگاه (تصویر نمونه آزمایشی)',
+              tag: 'نقشه فنی',
+              date: '۱۴۰۵/۰۴/۲۰',
+              isDemo: true,
+            },
+          ],
+        },
+        {
+          projectId: 'DEMO-POWER-02',
+          dataSpace: 'demo_sample',
+          code: 'EPC-PW-1405',
+          titleFa: 'پروژه احداث نیروگاه سیکل ترکیبی نمونه',
+          typeFa: 'صنعتی / نیروگاهی EPC',
+          employer: 'شرکت توسعه نیروگاهی (آزمایشی)',
+          contractor: 'گروه مهندسی انرژی نمونه',
+          baseCurrency: 'IRT',
+          initialContractValue: 2100000,
+          revisedContractValue: 2150000,
+          bac: 2100000,
+          startDate: '۱۴۰۴/۰۳/۰۱',
+          baselineFinishDate: '۱۴۰۶/۰۹/۰۱',
+          forecastFinishDate: '۱۴۰۶/۰۸/۲۰',
+          baselineVersion: 'BL-00 (مصوب ۱۴۰۴/۰۳)',
+          periods: [
+            {
+              periodKey: '1405-03', periodLabel: 'خرداد ۱۴۰۵', dataDate: '۱۴۰۵/۰۳/۳۱', isLocked: true,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی پایه و تفصیلی نیروگاه', unit: 'مهندسی', weight: 20, plannedPct: 93, actualPct: 95 },
+                { wbsCode: 'WBS-02', nameFa: 'خرید توربین و بویلر', unit: 'تدارکات', weight: 40, plannedPct: 68, actualPct: 69 },
+                { wbsCode: 'WBS-03', nameFa: 'عملیات سیویل و فونداسیون', unit: 'اجرا', weight: 25, plannedPct: 62, actualPct: 64 },
+                { wbsCode: 'WBS-04', nameFa: 'نصب مکانیکال و الکتریکال', unit: 'اجرا', weight: 15, plannedPct: 31, actualPct: 33 },
+              ],
+              timeProgressPct: 46.0, plannedTimeProgressPct: 46.0, financialProgressPct: 62.5, plannedFinancialProgressPct: 62.0,
+              pv: 1384950, ev: 1418550, ac: 1375000, plannedMonthlyPct: 6.2, actualMonthlyPct: 6.5, criticalPathDelayDays: -10,
+              milestonesPlanned: 15, milestonesAchieved: 15, activitiesCompleted: 75, activitiesOnTime: 72,
+              finance: {
+                approvedBudgetToDate: 1384950, actualCostToDate: 1375000, submittedInvoices: 1340000, certifiedReceivables: 1300000,
+                dueReceivables: 1250000, collectedReceipts: 1195000, overdueReceivables: 55000, currentPayables: 470000,
+                plannedCashFlow: 85000, actualCashFlow: 94000, forecastCashFlow: 90000, avgInvoiceApprovalDays: 12, paymentDelayDays: 6, estimatedRevenue: 2150000,
+              },
+              engineering: { plannedDocs: 540, submittedDocs: 534, approvedDocs: 520, avgDocApprovalDays: 8 },
+              procurement: { plannedDeliveries: 76, onTimeDeliveries: 72, purchasedQty: 3800, wastedQty: 68 },
+              resources: {
+                plannedManHours: 68000, actualManHours: 67200, availableManHours: 70000, overtimeHours: 2400,
+                actualOutput: 13900, outputUnit: 'تن/واحد', laborCost: 154000,
+                availableMachineHours: 5400, productiveMachineHours: 4780, downtimeMachineHours: 260,
+              },
+              qhse: { totalWorkVolume: 13900, reworkVolume: 139, openNCR: 2, closedNCR: 46, recurringDefects: 0, safetyObservations: 35, lti: 0, capaDue: 28, capaClosed: 27 },
+              governance: {
+                compliantItems: 20, totalItems: 20, avgDecisionDays: 4.9, directivesTotal: 25, directivesExecuted: 24,
+                proposedChanges: 8, approvedChanges: 7, plannedReports: 12, onTimeReports: 12, strategicAlignment: 4.8,
+                contractualTotal: 32, contractualMet: 32, stakeholderSatisfaction: 4.6, avgResponseDays: 1.9, commEffectiveness: 93,
+                pendingApprovals: 1, totalApprovals: 34,
+              },
+              kaizen: { submitted: 28, approved: 23, implemented: 21, verified: 20, processEffGainPct: 11.2, cycleTimeRedPct: 11.5, verifiedSaving: 22400, pdcaCompleted: 9, goalsTotal: 10, goalsMet: 10, fiveSScore: 92, avgIssueResolveDays: 5.1 },
+              riskStats: { contingencyAllocated: 105000, contingencyConsumed: 22500, newRisks: 1 },
+            },
+            {
+              periodKey: '1405-04', periodLabel: 'تیر ۱۴۰۵', dataDate: '۱۴۰۵/۰۴/۳۱', isLocked: false,
+              wbs: [
+                { wbsCode: 'WBS-01', nameFa: 'مهندسی پایه و تفصیلی نیروگاه', unit: 'مهندسی', weight: 20, plannedPct: 97, actualPct: 98 },
+                { wbsCode: 'WBS-02', nameFa: 'خرید توربین و بویلر', unit: 'تدارکات', weight: 40, plannedPct: 74, actualPct: 75 },
+                { wbsCode: 'WBS-03', nameFa: 'عملیات سیویل و فونداسیون', unit: 'اجرا', weight: 25, plannedPct: 69, actualPct: 71 },
+                { wbsCode: 'WBS-04', nameFa: 'نصب مکانیکال و الکتریکال', unit: 'اجرا', weight: 15, plannedPct: 39, actualPct: 41 },
+              ],
+              timeProgressPct: 50.0, plannedTimeProgressPct: 50.0, financialProgressPct: 68.5, plannedFinancialProgressPct: 68.0,
+              pv: 1514100, ev: 1543500, ac: 1492000, plannedMonthlyPct: 6.1, actualMonthlyPct: 6.3, criticalPathDelayDays: -12,
+              milestonesPlanned: 18, milestonesAchieved: 18, activitiesCompleted: 88, activitiesOnTime: 85,
+              finance: {
+                approvedBudgetToDate: 1514100, actualCostToDate: 1492000, submittedInvoices: 1460000, certifiedReceivables: 1420000,
+                dueReceivables: 1360000, collectedReceipts: 1310000, overdueReceivables: 50000, currentPayables: 490000,
+                plannedCashFlow: 92000, actualCashFlow: 104000, forecastCashFlow: 98000, avgInvoiceApprovalDays: 11, paymentDelayDays: 5, estimatedRevenue: 2150000,
+              },
+              engineering: { plannedDocs: 560, submittedDocs: 556, approvedDocs: 545, avgDocApprovalDays: 7.5 },
+              procurement: { plannedDeliveries: 84, onTimeDeliveries: 81, purchasedQty: 4100, wastedQty: 69 },
+              resources: {
+                plannedManHours: 70000, actualManHours: 69200, availableManHours: 72000, overtimeHours: 2100,
+                actualOutput: 14800, outputUnit: 'تن/واحد', laborCost: 158000,
+                availableMachineHours: 5600, productiveMachineHours: 5010, downtimeMachineHours: 240,
+              },
+              qhse: { totalWorkVolume: 14800, reworkVolume: 133, openNCR: 2, closedNCR: 51, recurringDefects: 0, safetyObservations: 38, lti: 0, capaDue: 30, capaClosed: 29 },
+              governance: {
+                compliantItems: 20, totalItems: 20, avgDecisionDays: 4.5, directivesTotal: 28, directivesExecuted: 27,
+                proposedChanges: 9, approvedChanges: 8, plannedReports: 12, onTimeReports: 12, strategicAlignment: 4.8,
+                contractualTotal: 35, contractualMet: 35, stakeholderSatisfaction: 4.7, avgResponseDays: 1.8, commEffectiveness: 94,
+                pendingApprovals: 1, totalApprovals: 38,
+              },
+              kaizen: { submitted: 32, approved: 27, implemented: 25, verified: 24, processEffGainPct: 12.5, cycleTimeRedPct: 12.8, verifiedSaving: 26800, pdcaCompleted: 11, goalsTotal: 10, goalsMet: 10, fiveSScore: 94, avgIssueResolveDays: 4.6 },
+              riskStats: { contingencyAllocated: 105000, contingencyConsumed: 24000, newRisks: 0 },
+            },
+          ],
+          activities: [
+            { id: 'ACT-201', wbsCode: 'WBS-01', nameFa: 'نهایی‌سازی مدارک سیستم کنترل DCS', isCritical: true, isMilestone: true, floatDays: 4, plannedFinish: '۱۴۰۵/۰۴/۲۰', forecastFinish: '۱۴۰۵/۰۴/۱۵', delayDays: -5, status: 'تکمیل زودتر از موعد' },
+            { id: 'ACT-202', wbsCode: 'WBS-02', nameFa: 'تست کارخانه‌ای (FAT) توربین گاز واحد ۱', isCritical: true, isMilestone: true, floatDays: 12, plannedFinish: '۱۴۰۵/۰۵/۱۵', forecastFinish: '۱۴۰۵/۰۵/۰۳', delayDays: -12, status: 'جلوتر از برنامه' },
+          ],
+          risks: [
+            { id: 'RSK-201', titleFa: 'تأخیر در اتصال پست برق ۴۰۰ کیلوولت به شبکه سراسری', category: 'ذی‌نفعان', prob: 3, impact: 4, residual: 6, status: 'در حال کنترل', responsesPlanned: 3, responsesDone: 3, owner: 'مدیریت پروژه' },
+            { id: 'RSK-202', titleFa: 'محدودیت حمل‌ونقل جاده‌ای تجهیزات فوق‌سنگین', category: 'تدارکات', prob: 2, impact: 4, residual: 4, status: 'باز', responsesPlanned: 2, responsesDone: 1, owner: 'واحد لجستیک' },
+          ],
+          issues: [
+            { id: 'ISS-21', titleFa: 'نیاز به هماهنگی مجوز عبور ترافیکی ترانسفورماتور اصلی', category: 'لجستیک', isRecurring: false, ageDays: 9, status: 'در حال اقدام', owner: 'واحد تدارکات', rootCause: 'تغییر مسیر مصوب راهداری', action: 'ارائه نقشه مسیر جایگزین به پلیس راهور' },
+          ],
+          kaizenFiveWhys: [
+            {
+              id: 'FW-21',
+              problem: 'زمان انتظار جرثقیل سنگین در جبهه نصب استراکچر',
+              whys: ['چرا ۱: دو تیم نصب هم‌زمان درخواست جرثقیل داشتند.', 'چرا ۲: برنامه دیسپچینگ متمرکز روزانه منتشر نمی‌شد.'],
+              countermeasure: 'استقرار تابلوی برنامه‌ریزی روزانه دیسپچینگ ماشین‌آلات سنگین.',
+              pdcaStage: 'Completed',
+              lessonLearned: 'برنامه‌ریزی ۲۴ ساعته، بهره‌برداری جرثقیل‌ها را ۱۲٪ افزایش داد.',
+            },
+          ],
+          ipmaAssessments: createIpmaScores(0.4),
+          images: [
+            {
+              id: 'IMG-DEMO-21',
+              url: 'https://placehold.co/640x360/0A192F/10B981?text=Power+Plant+Foundation+(Demo)',
+              caption: 'اجرای فونداسیون اصلی توربین و ژنراتور (تصویر نمونه آزمایشی)',
+              tag: 'پیشرفت کارگاهی',
+              date: '۱۴۰۵/۰۴/۲۹',
+              isDemo: true,
+            },
+            {
+              id: 'IMG-DEMO-22',
+              url: 'https://placehold.co/640x360/112240/38BDF8?text=Turbine+FAT+Inspection+(Demo)',
+              caption: 'بازرسی فنی و تست کارخانه‌ای توربین واحد اول (تصویر نمونه آزمایشی)',
+              tag: 'تجهیزات',
+              date: '۱۴۰۵/۰۴/۲۲',
+              isDemo: true,
+            },
+          ],
+        },
+      ];
+    }
+
+    // ============================================================================
+    // ۵. موتور محاسباتی مستقل KPIها و آزمون خودکار صحت محاسبات
+    // ============================================================================
+    function safeDiv(num, den) {
+      if (num === null || num === undefined || den === null || den === undefined) return null;
+      if (Number(den) === 0 || Number.isNaN(Number(num)) || Number.isNaN(Number(den))) return null;
+      return Number(num) / Number(den);
+    }
+
+    function calcWeightedProgress(wbsList, field = 'actualPct') {
+      if (!wbsList || wbsList.length === 0) return null;
+      let sumWeight = 0;
+      let sumWeighted = 0;
+      for (const item of wbsList) {
+        if (item.weight === null || item.weight === undefined || item[field] === null || item[field] === undefined) return null;
+        sumWeight += Number(item.weight);
+        sumWeighted += Number(item.weight) * Number(item[field]);
+      }
+      return sumWeight === 0 ? null : sumWeighted / sumWeight;
+    }
+
+    function analyzeTrend(seriesValues, polarity) {
+      const valid = seriesValues.filter((v) => v !== null && v !== undefined && !Number.isNaN(Number(v)));
+      if (valid.length < 2) return 'اطلاعات ناکافی';
+      const cur = valid[valid.length - 1];
+      const prev = valid[valid.length - 2];
+      const diff = cur - prev;
+      if (valid.length >= 3) {
+        const d1 = valid[valid.length - 2] - valid[valid.length - 3];
+        const d2 = valid[valid.length - 1] - valid[valid.length - 2];
+        const base = Math.max(Math.abs(valid[valid.length - 2]), 1);
+        if (d1 * d2 < 0 && (Math.abs(d1) / base > 0.12 || Math.abs(d2) / base > 0.12)) return 'نوسان شدید';
+      }
+      if (Math.abs(diff) / Math.max(Math.abs(prev), 1) < 0.01) return 'وضعیت باثبات';
+      if (polarity === 'higher_is_better') return diff > 0 ? 'بهبود عملکرد' : 'افت عملکرد';
+      if (polarity === 'lower_is_better') return diff < 0 ? 'بهبود عملکرد' : 'افت عملکرد';
+      return 'وضعیت باثبات';
+    }
+
+    function evaluateStatus(val, target, warningLimit, polarity = 'higher_is_better') {
+      if (val === null || val === undefined || Number.isNaN(Number(val))) return 'فاقد اطلاعات کافی';
+      const num = Number(val);
+      if (target === null || target === undefined) return 'مطلوب';
+      if (polarity === 'higher_is_better') {
+        if (num >= target) return 'مطلوب';
+        if (warningLimit !== null && warningLimit !== undefined && num >= warningLimit) return 'هشدار';
+        return 'بحرانی';
+      }
+      if (polarity === 'lower_is_better') {
+        if (num <= target) return 'مطلوب';
+        if (warningLimit !== null && warningLimit !== undefined && num <= warningLimit) return 'هشدار';
+        return 'بحرانی';
+      }
+      return 'مطلوب';
+    }
+
+    function evalCustomFormula(formulaStr, vars) {
+      if (!formulaStr || typeof formulaStr !== 'string') return null;
+      try {
+        let expr = formulaStr.toUpperCase();
+        const keys = Object.keys(vars).sort((a, b) => b.length - a.length);
+        for (const k of keys) {
+          const regex = new RegExp(`\\b${k}\\b`, 'g');
+          if (regex.test(expr)) {
+            const v = vars[k];
+            if (v === null || v === undefined || Number.isNaN(Number(v))) return null;
+            expr = expr.replace(regex, `(${Number(v)})`);
+          }
+        }
+        if (!/^[0-9+\-*/().\s]+$/.test(expr)) return null;
+        const result = Function(`"use strict"; return (${expr});`)();
+        return typeof result === 'number' && Number.isFinite(result) ? result : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function computePeriodKPIs(project, periodIdx, wbsFilter = 'ALL', customKpis = []) {
+      if (!project || !project.periods || !project.periods[periodIdx]) return [];
+      const calculatedAt = new Date().toLocaleString('fa-IR');
+
+      const extract = (p) => {
+        const filteredWbs = wbsFilter === 'ALL' ? p.wbs : p.wbs.filter((w) => w.wbsCode === wbsFilter);
+        const activeWbs = filteredWbs.length > 0 ? filteredWbs : p.wbs;
+        const physActual = calcWeightedProgress(activeWbs, 'actualPct');
+        const physPlanned = calcWeightedProgress(activeWbs, 'plannedPct');
+        const spi = safeDiv(p.ev, p.pv);
+        const cpi = safeDiv(p.ev, p.ac);
+        const eac = safeDiv(project.bac, cpi);
+        const f = p.finance || {};
+        const eng = p.engineering || {};
+        const proc = p.procurement || {};
+        const res = p.resources || {};
+        const q = p.qhse || {};
+        const g = p.governance || {};
+        const k = p.kaizen || {};
+        const openRisks = (project.risks || []).filter((r) => r.status !== 'بسته');
+        const riskExposure = openRisks.reduce((s, r) => s + (r.prob || 0) * (r.impact || 0), 0);
+        const totalRespP = (project.risks || []).reduce((s, r) => s + (r.responsesPlanned || 0), 0);
+        const totalRespD = (project.risks || []).reduce((s, r) => s + (r.responsesDone || 0), 0);
+        const reworkRate = safeDiv(q.reworkVolume * 100, q.totalWorkVolume);
+        const matWaste = safeDiv(proc.wastedQty * 100, proc.purchasedQty);
+
+        return {
+          'SCH-04': spi,
+          'SCH-05': cpi,
+          'SCP-01': physActual,
+          'SCH-06': p.ev !== null && p.pv !== null ? p.ev - p.pv : null,
+          'SCH-07': p.ev !== null && p.ac !== null ? p.ev - p.ac : null,
+          'SCH-09': p.criticalPathDelayDays,
+          'SCH-10': safeDiv(p.milestonesAchieved * 100, p.milestonesPlanned),
+          'SCH-14': eac,
+          'SCH-15': eac !== null && p.ac !== null ? eac - p.ac : null,
+          'SCH-16': eac !== null && project.bac !== null ? project.bac - eac : null,
+          'SCH-17': safeDiv(project.bac - p.ev, project.bac - p.ac),
+          'SCH-20': safeDiv(p.actualMonthlyPct * 100, p.plannedMonthlyPct),
+          'FIN-01': safeDiv(p.ac * 100, project.bac),
+          'FIN-06': safeDiv(f.collectedReceipts * 100, f.dueReceivables),
+          'FIN-10': safeDiv(f.certifiedReceivables, f.currentPayables),
+          'FIN-11': f.avgInvoiceApprovalDays ?? null,
+          'FIN-15': f.estimatedRevenue && eac !== null ? safeDiv((f.estimatedRevenue - eac) * 100, f.estimatedRevenue) : null,
+          'ENG-01': safeDiv(eng.approvedDocs * 100, eng.plannedDocs),
+          'GOV-01': safeDiv(g.compliantItems * 100, g.totalItems),
+          'GOV-03': safeDiv(g.directivesExecuted * 100, g.directivesTotal),
+          'STK-01': g.stakeholderSatisfaction ?? null,
+          'RES-01': safeDiv(res.actualOutput, res.actualManHours),
+          'RES-03': safeDiv(res.productiveMachineHours * 100, res.availableMachineHours),
+          'RES-09': safeDiv(proc.onTimeDeliveries * 100, proc.plannedDeliveries),
+          'RES-10': matWaste,
+          'RSK-03': riskExposure,
+          'RSK-04': safeDiv(totalRespD * 100, totalRespP),
+          'RSK-08': safeDiv((p.riskStats?.contingencyConsumed || 0) * 100, p.riskStats?.contingencyAllocated),
+          'KZN-02': safeDiv(k.implemented * 100, k.approved),
+          'KZN-03': safeDiv(q.capaClosed * 100, q.capaDue),
+          'KZN-07': reworkRate,
+          'KZN-11': k.verifiedSaving ?? null,
+          _vars: { EV: p.ev, PV: p.pv, AC: p.ac, BAC: project.bac, SPI: spi, CPI: cpi, PHYS: physActual, REWORK: reworkRate, WASTE: matWaste },
+        };
+      };
+
+      const allM = project.periods.slice(0, periodIdx + 1).map(extract);
+      const curM = allM[allM.length - 1];
+      const prevM = allM.length >= 2 ? allM[allM.length - 2] : null;
+      const plannedP = calcWeightedProgress(project.periods[periodIdx].wbs, 'plannedPct') || 50;
+
+      const defs = [
+        { code: 'SCH-04', titleFa: 'شاخص عملکرد زمان‌بندی (SPI)', titleEn: 'Schedule Performance Index', framework: 'PMBOK 8', domain: 'زمان‌بندی', formula: 'EV / PV', unit: 'نسبت', target: 1.0, warning: 0.9, polarity: 'higher_is_better', source: 'جدول EVM', inputs: 'EV, PV', interp: 'مقدار کمتر از ۱ نشان‌دهنده عقب‌ماندگی زمانی است.', action: 'فشرده‌سازی فعالیت‌های مسیر بحرانی.' },
+        { code: 'SCH-05', titleFa: 'شاخص عملکرد هزینه (CPI)', titleEn: 'Cost Performance Index', framework: 'PMBOK 8', domain: 'مالی', formula: 'EV / AC', unit: 'نسبت', target: 1.0, warning: 0.92, polarity: 'higher_is_better', source: 'جدول EVM', inputs: 'EV, AC', interp: 'کارایی مصرف بودجه به ازای ارزش کسب‌شده.', action: 'کنترل انحرافات هزینه و کاهش دوباره‌کاری.' },
+        { code: 'SCP-01', titleFa: 'پیشرفت فیزیکی وزنی کل', titleEn: 'Weighted Physical Progress', framework: 'PMBOK 8', domain: 'محدوده', formula: 'Σ(Wi × Pi) / ΣWi', unit: 'درصد', target: plannedP, warning: plannedP - 5, polarity: 'higher_is_better', source: 'ساختار شکست کار (WBS)', inputs: 'وزن و پیشرفت بسته‌های کاری', interp: 'پیشرفت واقعی صرفاً به‌صورت وزنی محاسبه شده است.', action: 'تمرکز بر بسته‌های کاری پر‌وزن و دارای تأخیر.' },
+        { code: 'SCH-06', titleFa: 'انحراف زمان‌بندی (SV)', titleEn: 'Schedule Variance', framework: 'PMBOK 8', domain: 'زمان‌بندی', formula: 'EV - PV', unit: 'ارز پایه', target: 0, warning: -50000, polarity: 'higher_is_better', source: 'جدول EVM', inputs: 'EV, PV', interp: 'انحراف ارزش کسب‌شده از برنامه مبنا.', action: 'اجرای برنامه جبرانی.' },
+        { code: 'SCH-07', titleFa: 'انحراف هزینه (CV)', titleEn: 'Cost Variance', framework: 'PMBOK 8', domain: 'مالی', formula: 'EV - AC', unit: 'ارز پایه', target: 0, warning: -40000, polarity: 'higher_is_better', source: 'جدول EVM', inputs: 'EV, AC', interp: 'تفاوت ارزش کسب‌شده و هزینه واقعی.', action: 'ممیزی بهای تمام‌شده.' },
+        { code: 'SCH-09', titleFa: 'تأخیر مسیر بحرانی', titleEn: 'Critical Path Delay', framework: 'PMBOK 8', domain: 'زمان‌بندی', formula: 'Forecast - Baseline', unit: 'روز', target: 0, warning: 15, polarity: 'lower_is_better', source: 'برنامه CPM', inputs: 'تاریخ‌های مسیر بحرانی', interp: 'تأثیر تأخیر بر تاریخ پایان پروژه.', action: 'هم‌پوشانی فعالیت‌های بحرانی.' },
+        { code: 'SCH-10', titleFa: 'درصد تحقق نقاط عطف', titleEn: 'Milestone Achievement %', framework: 'PMBOK 8', domain: 'زمان‌بندی', formula: '(محقق / برنامه‌ای) × ۱۰۰', unit: 'درصد', target: 90, warning: 75, polarity: 'higher_is_better', source: 'نقاط عطف', inputs: 'نقاط عطف', interp: 'پایبندی به تعهدات کلیدی زمانی.', action: 'پایش هفتگی پیش‌نیازها.' },
+        { code: 'SCH-14', titleFa: 'برآورد هزینه نهایی (EAC)', titleEn: 'Estimate at Completion', framework: 'PMBOK 8', domain: 'مالی', formula: 'BAC / CPI', unit: 'ارز پایه', target: project.bac, warning: project.bac * 1.08, polarity: 'lower_is_better', source: 'موتور EVM', inputs: 'BAC, CPI', interp: 'پیش‌بینی هزینه نهایی پروژه.', action: 'مهندسی ارزش و کنترل هزینه.' },
+        { code: 'SCH-16', titleFa: 'انحراف نهایی هزینه (VAC)', titleEn: 'Variance at Completion', framework: 'PMBOK 8', domain: 'مالی', formula: 'BAC - EAC', unit: 'ارز پایه', target: 0, warning: -80000, polarity: 'higher_is_better', source: 'موتور EVM', inputs: 'BAC, EAC', interp: 'کسری یا مازاد بودجه نهایی.', action: 'اصلاح ساختار هزینه.' },
+        { code: 'SCH-17', titleFa: 'شاخص موردنیاز تکمیل (TCPI)', titleEn: 'To-Complete Performance Index', framework: 'PMBOK 8', domain: 'مالی', formula: '(BAC-EV)/(BAC-AC)', unit: 'نسبت', target: 1.0, warning: 1.1, polarity: 'lower_is_better', source: 'موتور EVM', inputs: 'BAC, EV, AC', interp: 'کارایی هزینه لازم در ادامه پروژه.', action: 'بازنگری بودجه در صورت عبور از ۱.۱.' },
+        { code: 'FIN-06', titleFa: 'نسبت وصول مطالبات', titleEn: 'Collection Ratio', framework: 'PMBOK 8', domain: 'مالی', formula: '(دریافتی / سررسید) × ۱۰۰', unit: 'درصد', target: 90, warning: 80, polarity: 'higher_is_better', source: 'امور مالی', inputs: 'دریافتی‌ها و مطالبات', interp: 'کارایی وصول صورت‌وضعیت‌ها.', action: 'پیگیری مدیریتی مطالبات معوق.' },
+        { code: 'FIN-10', titleFa: 'نسبت مطالبات قطعی به بدهی', titleEn: 'Receivables / Payables', framework: 'PMBOK 8', domain: 'مالی', formula: 'مطالبات قطعی / بدهی جاری', unit: 'نسبت', target: 1.5, warning: 1.1, polarity: 'higher_is_better', source: 'تراز مالی', inputs: 'مطالبات و بدهی', interp: 'پوشش بدهی‌های جاری.', action: 'تنظیم برنامه نقدینگی.' },
+        { code: 'FIN-15', titleFa: 'شاخص سودآوری پروژه', titleEn: 'Profitability Margin', framework: 'PMBOK 8', domain: 'مالی', formula: '((درآمد - EAC)/درآمد)×۱۰۰', unit: 'درصد', target: 8, warning: 3, polarity: 'higher_is_better', source: 'مدیریت مالی', inputs: 'درآمد و EAC', interp: 'حاشیه سود برآوردی نهایی.', action: 'پیگیری ادعاهای معتبر و کاهش هزینه.' },
+        { code: 'ENG-01', titleFa: 'درصد تأیید مدارک مهندسی', titleEn: 'Engineering Approval %', framework: 'PMBOK 8', domain: 'مهندسی', formula: '(تأییدشده / برنامه‌ای) × ۱۰۰', unit: 'درصد', target: 90, warning: 80, polarity: 'higher_is_better', source: 'لیست MDR', inputs: 'مدارک مهندسی', interp: 'آمادگی مدارک جهت اجرا.', action: 'رفع سریع کامنت‌های مشاور.' },
+        { code: 'GOV-01', titleFa: 'انطباق با الزامات حکمرانی', titleEn: 'Governance Compliance', framework: 'PMBOK 8', domain: 'حکمرانی', formula: '(منطبق / کل) × ۱۰۰', unit: 'درصد', target: 95, warning: 85, polarity: 'higher_is_better', source: 'ممیزی حکمرانی', inputs: 'الزامات حکمرانی', interp: 'پایبندی به آیین‌نامه‌ها.', action: 'بستن عدم انطباق‌های فرآیندی.' },
+        { code: 'STK-01', titleFa: 'امتیاز رضایت ذی‌نفعان', titleEn: 'Stakeholder Satisfaction', framework: 'PMBOK 8', domain: 'ذی‌نفعان', formula: 'میانگین نظرسنجی (از ۵)', unit: 'امتیاز', target: 4.0, warning: 3.5, polarity: 'higher_is_better', source: 'نظرسنجی ذی‌نفعان', inputs: 'امتیاز رضایت', interp: 'میزان رضایت کارفرما و مشاور.', action: 'جلسات هم‌اندیشی منظم.' },
+        { code: 'RES-01', titleFa: 'بهره‌وری نیروی انسانی', titleEn: 'Labor Productivity', framework: 'PMBOK 8', domain: 'منابع', formula: 'تولید واقعی / نفرساعت', unit: 'واحد/نفرساعت', target: 0.16, warning: 0.14, polarity: 'higher_is_better', source: 'گزارش منابع', inputs: 'تولید و نفرساعت', interp: 'خروجی به ازای هر نفرساعت.', action: 'رفع موانع کارگاهی.' },
+        { code: 'RES-03', titleFa: 'بهره‌برداری ماشین‌آلات', titleEn: 'Equipment Utilization', framework: 'PMBOK 8', domain: 'منابع', formula: '(ساعات مفید / در دسترس)×۱۰۰', unit: 'درصد', target: 82, warning: 75, polarity: 'higher_is_better', source: 'واحد ماشین‌آلات', inputs: 'ساعات ماشین‌آلات', interp: 'کارایی ناوگان تجهیزات.', action: 'برنامه PM و دیسپچینگ روزانه.' },
+        { code: 'RES-09', titleFa: 'تأمین به‌موقع مصالح', titleEn: 'On-Time Material Delivery', framework: 'PMBOK 8', domain: 'منابع', formula: '(به‌موقع / کل) × ۱۰۰', unit: 'درصد', target: 90, warning: 80, polarity: 'higher_is_better', source: 'تدارکات', inputs: 'محموله‌های مصالح', interp: 'تأثیر مستقیم بر پیوستگی اجرا.', action: 'تعریف نقطه سفارش ایمنی.' },
+        { code: 'RES-10', titleFa: 'درصد ضایعات مصالح', titleEn: 'Material Waste %', framework: 'PMBOK 8', domain: 'منابع', formula: '(ضایعات / خرید) × ۱۰۰', unit: 'درصد', target: 2.5, warning: 4.0, polarity: 'lower_is_better', source: 'انبار و کنترل مواد', inputs: 'ضایعات و خرید', interp: 'شاخص پایداری و کنترل هزینه.', action: 'بهینه‌سازی برش و انبارداری.' },
+        { code: 'RSK-03', titleFa: 'امتیاز کل مواجهه با ریسک', titleEn: 'Risk Exposure Score', framework: 'PMBOK 8', domain: 'ریسک', formula: 'Σ(احتمال × شدت اثر)', unit: 'امتیاز', target: 40, warning: 65, polarity: 'lower_is_better', source: 'رجیستر ریسک', inputs: 'ریسک‌های باز', interp: 'سطح کلی تهدیدات فعال.', action: 'اجرای فوری پاسخ به ریسک‌های قرمز.' },
+        { code: 'RSK-04', titleFa: 'تکمیل اقدامات پاسخ به ریسک', titleEn: 'Risk Response Completion', framework: 'PMBOK 8', domain: 'ریسک', formula: '(انجام‌شده / برنامه‌ای)×۱۰۰', unit: 'درصد', target: 85, warning: 65, polarity: 'higher_is_better', source: 'رجیستر ریسک', inputs: 'اقدامات ریسک', interp: 'پیشرفت اجرای کنترل‌های ریسک.', action: 'پیگیری هفتگی مالکان ریسک.' },
+        { code: 'RSK-08', titleFa: 'مصرف ذخیره احتیاطی', titleEn: 'Contingency Burn %', framework: 'PMBOK 8', domain: 'ریسک', formula: '(مصرف‌شده / کل) × ۱۰۰', unit: 'درصد', target: 40, warning: 60, polarity: 'lower_is_better', source: 'مالی و ریسک', inputs: 'ذخیره احتیاطی', interp: 'تناسب مصرف ذخیره ریسک.', action: 'کنترل مجوزهای برداشت.' },
+        { code: 'KZN-02', titleFa: 'درصد اجرای پیشنهادهای کایزن', titleEn: 'Kaizen Implementation %', framework: 'کایزن', domain: 'بهبود مستمر', formula: '(اجراشده / تأییدشده)×۱۰۰', unit: 'درصد', target: 85, warning: 70, polarity: 'higher_is_better', source: 'کمیته کایزن', inputs: 'پیشنهادهای کایزن', interp: 'تبدیل ایده‌ها به بهبود عملی.', action: 'تخصیص مسئول اجرایی برای هر ایده.' },
+        { code: 'KZN-03', titleFa: 'نرخ بستن اقدامات اصلاحی (CAPA)', titleEn: 'CAPA Closure Rate', framework: 'کایزن', domain: 'کیفیت و بهبود', formula: '(بسته‌شده / سررسید)×۱۰۰', unit: 'درصد', target: 90, warning: 80, polarity: 'higher_is_better', source: 'کنترل کیفیت و کایزن', inputs: 'اقدامات اصلاحی', interp: 'اثربخشی رفع عدم انطباق‌ها.', action: 'اولویت‌دهی به نواقص تکرارشونده.' },
+        { code: 'KZN-07', titleFa: 'نرخ دوباره‌کاری اجرایی', titleEn: 'Rework Rate', framework: 'کایزن', domain: 'کیفیت و اتلاف', formula: '(دوباره‌کاری / کل کار)×۱۰۰', unit: 'درصد', target: 2.0, warning: 3.0, polarity: 'lower_is_better', source: 'کنترل کیفیت', inputs: 'حجم دوباره‌کاری', interp: 'شاخص اصلی اتلاف هزینه و زمان.', action: 'استقرار نقاط توقف کیفی (Hold Points).' },
+        { code: 'KZN-11', titleFa: 'صرفه‌جویی مالی اقدامات کایزن', titleEn: 'Verified Kaizen Saving', framework: 'کایزن', domain: 'بهبود مستمر', formula: 'Σ صرفه‌جویی تأییدشده', unit: 'ارز پایه', target: 10000, warning: 5000, polarity: 'higher_is_better', source: 'مالی و کایزن', inputs: 'صرفه‌جویی تأییدشده', interp: 'ارزش اقتصادی مستقیم خلق‌شده.', action: 'تعمیم اقدامات موفق به سایر جبهه‌ها.' },
+      ];
+
+      const stdResults = defs.map((d) => {
+        const actualValue = curM[d.code] !== undefined ? curM[d.code] : null;
+        const previousValue = prevM && prevM[d.code] !== undefined ? prevM[d.code] : null;
+        const series = allM.map((m) => m[d.code]);
+        return {
+          ...d,
+          actualValue,
+          targetValue: d.target,
+          warningLimit: d.warning,
+          previousValue,
+          trend: analyzeTrend(series, d.polarity),
+          status: evaluateStatus(actualValue, d.target, d.warning, d.polarity),
+          calculatedAt,
+        };
+      });
+
+      const custResults = (customKpis || []).map((ck) => {
+        const series = allM.map((m) => evalCustomFormula(ck.formula, m._vars));
+        const actualValue = series[series.length - 1] ?? null;
+        const previousValue = series.length >= 2 ? series[series.length - 2] : null;
+        return {
+          code: ck.code, titleFa: ck.titleFa, titleEn: ck.titleEn || ck.code, framework: 'سفارشی',
+          domain: ck.domain || 'سفارشی', formula: ck.formula, unit: ck.unit || 'عدد',
+          actualValue, targetValue: Number(ck.target), warningLimit: Number(ck.warning), previousValue,
+          polarity: ck.polarity || 'higher_is_better',
+          trend: analyzeTrend(series, ck.polarity || 'higher_is_better'),
+          status: evaluateStatus(actualValue, Number(ck.target), Number(ck.warning), ck.polarity || 'higher_is_better'),
+          source: 'فرمول سفارشی کاربر', inputs: ck.formula, interp: 'شاخص سفارشی تعریف‌شده در تنظیمات.',
+          action: 'پایش بر اساس آستانه تعریف‌شده.', calculatedAt,
+        };
+      });
+
+      return [...stdResults, ...custResults];
+    }
+
+    function runAutomatedUnitTests() {
+      const spi = safeDiv(500, 625);
+      const cpi = safeDiv(500, 550);
+      const wProg = calcWeightedProgress([{ weight: 20, actualPct: 100 }, { weight: 80, actualPct: 50 }]);
+      const zeroDiv = safeDiv(100, 0);
+      const stMiss = evaluateStatus(null, 1, 0.9, 'higher_is_better');
+      const delayTrend = analyzeTrend([20, 12], 'lower_is_better');
+      const volTrend = analyzeTrend([10, 15, 11], 'higher_is_better');
+      const parsedCsv = parseCSVText('\uFEFFکد,مقدار\r\nWBS-1,45');
+      return [
+        { id: 'UT-01', title: 'صحت محاسبه شاخص‌های EVM (SPI و CPI)', expected: '0.80 / 0.91', actual: `${spi?.toFixed(2)} / ${cpi?.toFixed(2)}`, pass: Math.abs(spi - 0.8) < 0.001 && Math.abs(cpi - 0.909) < 0.002 },
+        { id: 'UT-02', title: 'محاسبه اکیداً وزنی پیشرفت فیزیکی (عدم میانگین ساده)', expected: '60.0%', actual: `${wProg?.toFixed(1)}%`, pass: Math.abs(wProg - 60) < 0.001 },
+        { id: 'UT-03', title: 'کنترل داده ناقص و مخرج صفر (عدم جایگزینی با صفر)', expected: 'null / فاقد اطلاعات کافی', actual: `${String(zeroDiv)} / ${stMiss}`, pass: zeroDiv === null && stMiss === 'فاقد اطلاعات کافی' },
+        { id: 'UT-04', title: 'تشخیص روند با قطبیت معکوس (کاهش تأخیر = بهبود)', expected: 'بهبود عملکرد', actual: delayTrend, pass: delayTrend === 'بهبود عملکرد' },
+        { id: 'UT-05', title: 'تشخیص نوسان شدید در ۳ دوره متوالی', expected: 'نوسان شدید', actual: volTrend, pass: volTrend === 'نوسان شدید' },
+        { id: 'UT-06', title: 'پردازش CSV با UTF-8 BOM و حروف فارسی', expected: 'WBS-1: 45', actual: `${parsedCsv.rows[0]?.['کد']}: ${parsedCsv.rows[0]?.['مقدار']}`, pass: parsedCsv.rows[0]?.['کد'] === 'WBS-1' && parsedCsv.rows[0]?.['مقدار'] === '45' },
+      ];
+    }
+
+    // ============================================================================
+    // ۶. کامپوننت‌های گرافیکی (Badges, KPI Cards, Gauges, Sparklines, Gallery)
+    // ============================================================================
+    function StatusBadge({ status }) {
+      const map = {
+        'مطلوب': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'هشدار': 'bg-amber-50 text-amber-700 border-amber-200',
+        'بحرانی': 'bg-rose-50 text-rose-700 border-rose-200',
+        'فاقد اطلاعات کافی': 'bg-slate-100 text-slate-500 border-slate-200',
+      };
+      return <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${map[status] || map['فاقد اطلاعات کافی']}`}>{status || 'فاقد اطلاعات کافی'}</span>;
+    }
+
+    function TrendBadge({ trend }) {
+      if (trend === 'بهبود عملکرد') return <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600"><Icons.TrendUp className="w-3.5 h-3.5" /> بهبود عملکرد</span>;
+      if (trend === 'افت عملکرد') return <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600"><Icons.TrendDown className="w-3.5 h-3.5" /> افت عملکرد</span>;
+      if (trend === 'نوسان شدید') return <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600"><Icons.Activity className="w-3.5 h-3.5" /> نوسان شدید</span>;
+      if (trend === 'وضعیت باثبات') return <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Icons.Minus className="w-3.5 h-3.5" /> وضعیت باثبات</span>;
+      return <span className="inline-flex items-center gap-1 text-[11px] text-slate-400"><Icons.AlertCircle className="w-3.5 h-3.5" /> اطلاعات ناکافی</span>;
+    }
+
+    function SparklineSVG({ data, color = '#0EA5E9' }) {
+      const valid = data.map((v) => (v === null || v === undefined ? 0 : Number(v)));
+      const min = Math.min(...valid);
+      const max = Math.max(...valid);
+      const range = max - min || 1;
+      const w = 78, h = 30;
+      const pts = valid.map((v, i) => `${(i / Math.max(valid.length - 1, 1)) * (w - 6) + 3},${h - 4 - ((v - min) / range) * (h - 8)}`).join(' ');
+      return (
+        <svg width={w} height={h} className="shrink-0 overflow-visible">
+          <polyline fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" points={pts} />
+        </svg>
+      );
+    }
+
+    function KPICard({ title, subtitle, valueStr, status, trend, footer, sparkData }) {
+      const borderMap = { 'مطلوب': 'border-r-emerald-500', 'هشدار': 'border-r-amber-500', 'بحرانی': 'border-r-rose-500', 'فاقد اطلاعات کافی': 'border-r-slate-400' };
+      const sparkColor = status === 'مطلوب' ? '#10B981' : status === 'بحرانی' ? '#EF4444' : status === 'هشدار' ? '#F59E0B' : '#0EA5E9';
+      return (
+        <div className={`bg-white rounded-2xl border border-slate-200/80 border-r-4 ${borderMap[status] || 'border-r-sky-500'} p-4 shadow-sm hover:shadow-md transition-all`}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-slate-600">{title}</p>
+              {subtitle && <p className="text-[11px] text-slate-400 mt-0.5">{subtitle}</p>}
+            </div>
+            {status && <StatusBadge status={status} />}
+          </div>
+          <div className="mt-3 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-2xl font-extrabold text-[#0A192F] tracking-tight">{valueStr}</span>
+              {trend && <div className="mt-1"><TrendBadge trend={trend} /></div>}
+            </div>
+            {sparkData && sparkData.length >= 2 && <SparklineSVG data={sparkData} color={sparkColor} />}
+          </div>
+          {footer && <p className="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500">{footer}</p>}
+        </div>
+      );
+    }
+
+    function CircularGauge({ label, value, max = 100, displayText, color = '#0EA5E9', sublabel }) {
+      const pct = value === null || value === undefined || Number.isNaN(Number(value)) ? 0 : Math.min(100, Math.max(0, (Number(value) / max) * 100));
+      const r = 34;
+      const circ = 2 * Math.PI * r;
+      const offset = circ - (pct / 100) * circ;
+      return (
+        <div className="flex flex-col items-center bg-[#112240]/85 border border-slate-700/70 rounded-2xl p-3.5 backdrop-blur-sm hover:border-sky-500/60 transition-colors">
+          <div className="relative w-20 h-20 flex items-center justify-center">
+            <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+              <circle cx="40" cy="40" r={r} fill="none" stroke="#1e293b" strokeWidth="7" />
+              <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset} />
+            </svg>
+            <span className="absolute text-sm font-extrabold text-white">{displayText}</span>
+          </div>
+          <span className="text-xs font-bold text-slate-200 mt-2 text-center">{label}</span>
+          {sublabel && <span className="text-[10px] text-slate-400 mt-0.5 text-center">{sublabel}</span>}
+        </div>
+      );
+    }
+
+    const IMAGE_TAGS = ['پیشرفت کارگاهی', 'حفاری تونل', 'نقشه فنی', 'تجهیزات', 'ایمنی', 'سایر'];
+
+    function ProjectImageGallery({ images = [], onAddImage, onDeleteImage, onUpdateImageUrl, onCopyLink }) {
+      const [urlInput, setUrlInput] = useState('');
+      const [captionInput, setCaptionInput] = useState('');
+      const [tagInput, setTagInput] = useState(IMAGE_TAGS[0]);
+      const [previewError, setPreviewError] = useState(false);
+      const [brokenIds, setBrokenIds] = useState({});
+      const [lightboxImg, setLightboxImg] = useState(null);
+      const [editingId, setEditingId] = useState(null);
+      const [editUrlVal, setEditUrlVal] = useState('');
+      const [copiedId, setCopiedId] = useState(null);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        const trimmed = urlInput.trim();
+        if (!trimmed) return;
+        onAddImage({
+          id: `IMG-${Date.now().toString().slice(-5)}`,
+          url: trimmed,
+          caption: captionInput.trim() || 'مستند تصویری پروژه',
+          tag: tagInput,
+          date: new Date().toLocaleDateString('fa-IR'),
+          isDemo: false,
+        });
+        setUrlInput('');
+        setCaptionInput('');
+        setPreviewError(false);
+      };
+
+      const handleCopy = (img) => {
+        copyTextSafe(img.url);
+        setCopiedId(img.id);
+        onCopyLink && onCopyLink();
+        setTimeout(() => setCopiedId(null), 2000);
+      };
+
+      return (
+        <section className="mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden no-print">
+          <div className="bg-gradient-to-l from-[#0A192F] via-[#112240] to-[#1E293B] text-white p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center">
+                <Icons.Image className="w-5 h-5 text-sky-400" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold">گالری مستندات تصویری و تصاویر پیشرفت پروژه</h2>
+                <p className="text-xs text-slate-300 mt-0.5">افزودن مستقیم تصاویر کارگاهی، نقشه‌ها و تجهیزات با لینک (URL) — ذخیره خودکار در پروژه و خروجی JSON</p>
+              </div>
+            </div>
+            <span className="text-xs bg-white/10 border border-white/15 px-3 py-1 rounded-full">{toFaNum(images.length)} تصویر ثبت‌شده</span>
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-5 bg-slate-50/80 border-b border-slate-200">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+              <div className="lg:col-span-4">
+                <label className="block text-xs font-bold text-slate-700 mb-1">لینک مستقیم تصویر (Image URL)</label>
+                <div className="relative">
+                  <Icons.Link className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
+                  <input
+                    type="url"
+                    value={urlInput}
+                    onChange={(e) => { setUrlInput(e.target.value); setPreviewError(false); }}
+                    placeholder="https://example.com/site-photo.jpg"
+                    dir="ltr"
+                    className="w-full pr-9 pl-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-sky-500 text-left"
+                    required
+                  />
+                </div>
+              </div>
+              <div className="lg:col-span-3">
+                <label className="block text-xs font-bold text-slate-700 mb-1">عنوان / توضیح تصویر</label>
+                <input
+                  type="text"
+                  value={captionInput}
+                  onChange={(e) => setCaptionInput(e.target.value)}
+                  placeholder="مثلاً: پیشرفت بتن‌ریزی جبهه شمالی"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:border-sky-500"
+                />
+              </div>
+              <div className="lg:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">دسته‌بندی / برچسب</label>
+                <select value={tagInput} onChange={(e) => setTagInput(e.target.value)} className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+                  {IMAGE_TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div className="lg:col-span-3 flex items-center gap-2">
+                {urlInput.trim() && (
+                  <div className="w-11 h-10 rounded-lg border border-slate-300 bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                    {!previewError ? (
+                      <img src={urlInput.trim()} alt="پیش‌نمایش" className="w-full h-full object-cover" onError={() => setPreviewError(true)} />
+                    ) : (
+                      <Icons.AlertCircle className="w-4 h-4 text-rose-500" />
+                    )}
+                  </div>
+                )}
+                <button type="submit" className="flex-1 inline-flex items-center justify-center gap-1.5 bg-gradient-to-l from-sky-600 to-[#0A192F] text-white px-4 py-2.5 rounded-xl text-xs font-bold hover:opacity-95 shadow-sm">
+                  <Icons.Plus className="w-4 h-4" /> افزودن به گالری
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <div className="p-5">
+            {images.length === 0 ? (
+              <div className="text-center py-8 text-xs text-slate-500">هنوز تصویری برای این پروژه ثبت نشده است. از فرم بالا لینک تصویر را وارد کنید.</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {images.map((img) => {
+                  const isBroken = brokenIds[img.id];
+                  return (
+                    <div key={img.id} className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col">
+                      <div className="relative h-44 bg-[#0A192F] overflow-hidden">
+                        {!isBroken ? (
+                          <img
+                            src={img.url}
+                            alt={img.caption}
+                            onError={() => setBrokenIds((prev) => ({ ...prev, [img.id]: true }))}
+                            onClick={() => setLightboxImg(img)}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-pointer"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-rose-950/90 text-rose-100">
+                            <Icons.AlertTriangle className="w-7 h-7 text-amber-400 mb-2" />
+                            <p className="text-xs font-bold">تصویر از این لینک بارگذاری نشد</p>
+                            {editingId === img.id ? (
+                              <div className="mt-2 flex gap-1 w-full">
+                                <input value={editUrlVal} onChange={(e) => setEditUrlVal(e.target.value)} dir="ltr" className="flex-1 text-[10px] px-2 py-1 rounded text-slate-900" placeholder="https://..." />
+                                <button type="button" onClick={() => { onUpdateImageUrl(img.id, editUrlVal.trim()); setBrokenIds((prev) => ({ ...prev, [img.id]: false })); setEditingId(null); }} className="bg-emerald-500 text-white px-2 py-1 rounded text-[10px]">ذخیره</button>
+                              </div>
+                            ) : (
+                              <button type="button" onClick={() => { setEditingId(img.id); setEditUrlVal(img.url); }} className="mt-2 text-[11px] bg-white/15 hover:bg-white/25 px-3 py-1 rounded-lg">ویرایش لینک</button>
+                            )}
+                          </div>
+                        )}
+                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                          <span className="bg-[#0A192F]/85 text-sky-300 border border-sky-400/30 text-[10px] font-bold px-2.5 py-0.5 rounded-full">{img.tag}</span>
+                          {img.isDemo && <span className="bg-amber-500/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">نمونه آزمایشی</span>}
+                        </div>
+                        {!isBroken && (
+                          <button type="button" onClick={() => setLightboxImg(img)} className="absolute bottom-2.5 left-2.5 opacity-0 group-hover:opacity-100 transition-opacity bg-[#0A192F]/80 text-white p-1.5 rounded-lg hover:bg-sky-600" title="مشاهده تمام‌صفحه">
+                            <Icons.Maximize className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                        <p className="text-xs font-bold text-slate-800 leading-5">{img.caption}</p>
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+                          <span>تاریخ: {img.date}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" onClick={() => handleCopy(img)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600" title="کپی لینک تصویر">
+                              {copiedId === img.id ? <Icons.Check className="w-3.5 h-3.5 text-emerald-600" /> : <Icons.Copy className="w-3.5 h-3.5" />}
+                            </button>
+                            <button type="button" onClick={() => onDeleteImage(img.id)} className="p-1.5 rounded-lg hover:bg-rose-50 text-rose-600" title="حذف تصویر">
+                              <Icons.Trash className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {lightboxImg && (
+            <div onClick={() => setLightboxImg(null)} className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+              <div onClick={(e) => e.stopPropagation()} className="max-w-4xl w-full bg-[#0A192F] rounded-2xl border border-slate-700 overflow-hidden shadow-2xl">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs bg-sky-500/20 text-sky-300 px-2.5 py-0.5 rounded-full">{lightboxImg.tag}</span>
+                    <span className="text-sm font-bold">{lightboxImg.caption}</span>
+                  </div>
+                  <button onClick={() => setLightboxImg(null)} className="text-slate-400 hover:text-white p-1"><Icons.X className="w-5 h-5" /></button>
+                </div>
+                <div className="bg-black flex items-center justify-center max-h-[75vh] overflow-hidden">
+                  <img src={lightboxImg.url} alt={lightboxImg.caption} className="max-h-[75vh] w-auto object-contain" />
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    // ============================================================================
+    // ۷. کامپوننت اصلی سامانه (App - ۱۶ صفحه کامل عملیاتی)
+    // ============================================================================
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: '۱. داشبورد مدیریتی کلان', icon: Icons.Dashboard },
+      { id: 'portfolio', label: '۲. مدیریت سبد پروژه‌ها', icon: Icons.Briefcase },
+      { id: 'schedule', label: '۳. تحلیل عملکرد زمان‌بندی', icon: Icons.Calendar },
+      { id: 'finance', label: '۴. تحلیل عملکرد مالی', icon: Icons.Banknote },
+      { id: 'engineering', label: '۵. تحلیل عملکرد مهندسی', icon: Icons.FileCode },
+      { id: 'execution', label: '۶. تحلیل عملکرد اجرایی', icon: Icons.HardHat },
+      { id: 'resources', label: '۷. نیروی انسانی و ماشین‌آلات', icon: Icons.Users },
+      { id: 'qhse', label: '۸. کنترل کیفیت و ایمنی', icon: Icons.Shield },
+      { id: 'risk', label: '۹. مدیریت ریسک', icon: Icons.AlertTriangle },
+      { id: 'kaizen', label: '۱۰. تحلیل کایزن و بهبود مستمر', icon: Icons.Refresh },
+      { id: 'pmbok8', label: '۱۱. ارزیابی PMBOK نسخه هشتم', icon: Icons.Compass },
+      { id: 'ipma', label: '۱۲. ارزیابی شایستگی IPMA ICB4', icon: Icons.Award },
+      { id: 'report', label: '۱۳. گزارش تحلیلی ماهانه (۱۳ بخش)', icon: Icons.FileText },
+      { id: 'kpibank', label: '۱۴. بانک شاخص‌های عملکرد', icon: Icons.Database },
+      { id: 'io', label: '۱۵. ورود و خروج اطلاعات', icon: Icons.UploadCloud },
+      { id: 'settings', label: '۱۶. تنظیمات، شاخص جدید و آزمون', icon: Icons.Settings },
+    ];
+
+    function App() {
+      const [workspaceMode, setWorkspaceMode] = useState('demo_sample');
+      const [projects, setProjects] = useState(() => {
+        try {
+          const saved = localStorage.getItem('ppi_html_projects_v1');
+          if (saved) return JSON.parse(saved);
+        } catch {}
+        return buildInitialDemoData();
+      });
+      const [customKpis, setCustomKpis] = useState(() => {
+        try {
+          const saved = localStorage.getItem('ppi_html_custom_kpis_v1');
+          if (saved) return JSON.parse(saved);
+        } catch {}
+        return [];
+      });
+
+      const [riskScaleMax, setRiskScaleMax] = useState(5);
+      const [ipmaScaleMax, setIpmaScaleMax] = useState(5);
+      const [auditLogs, setAuditLogs] = useState([
+        { id: 'AUD-01', time: '۱۴۰۵/۰۴/۳۱ - ۰۹:۰۰', action: 'بارگذاری اولیه', detail: 'بارگذاری ۲ پروژه در فضای «اطلاعات آزمایشی» (جدا از فضای واقعی).' },
+      ]);
+
+      const [activePage, setActivePage] = useState('dashboard');
+      const [sidebarOpen, setSidebarOpen] = useState(false);
+      const [selectedProjectId, setSelectedProjectId] = useState('DEMO-METRO-01');
+      const [selectedPeriodIdx, setSelectedPeriodIdx] = useState(3);
+      const [wbsFilter, setWbsFilter] = useState('ALL');
+      const [displayCurrency, setDisplayCurrency] = useState('IRT');
+      const [toastMsg, setToastMsg] = useState(null);
+
+      const [kpiSearch, setKpiSearch] = useState('');
+      const [kpiFrameworkFilter, setKpiFrameworkFilter] = useState('ALL');
+      const [expandedKpiCode, setExpandedKpiCode] = useState(null);
+
+      const [importPreview, setImportPreview] = useState(null);
+      const [columnMapping, setColumnMapping] = useState({});
+      const [validationReport, setValidationReport] = useState(null);
+
+      const [newKpiForm, setNewKpiForm] = useState({
+        code: 'CST-01', titleFa: 'شاخص ترکیبی کارایی (CR)', titleEn: 'Critical Ratio',
+        formula: 'SPI * CPI', unit: 'نسبت', target: 1.0, warning: 0.85, polarity: 'higher_is_better', domain: 'سفارشی',
+      });
+      const [unitTestResults, setUnitTestResults] = useState(() => runAutomatedUnitTests());
+      const [newFiveWhy, setNewFiveWhy] = useState({ problem: '', why1: '', why2: '', why3: '', countermeasure: '' });
+
+      const [showImportModal, setShowImportModal] = useState(false);
+      const [showExportModal, setShowExportModal] = useState(false);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem('ppi_html_projects_v1', JSON.stringify(projects));
+          localStorage.setItem('ppi_html_custom_kpis_v1', JSON.stringify(customKpis));
+        } catch {}
+      }, [projects, customKpis]);
+
+      const showToast = (msg, type = 'info') => {
+        setToastMsg({ msg, type });
+        setTimeout(() => setToastMsg(null), 4000);
+      };
+
+      const addAudit = (action, detail) => {
+        setAuditLogs((prev) => [{ id: `AUD-${prev.length + 1}`, time: new Date().toLocaleString('fa-IR'), action, detail }, ...prev]);
+      };
+
+      const visibleProjects = useMemo(() => projects.filter((p) => p.dataSpace === workspaceMode), [projects, workspaceMode]);
+      const activeProject = useMemo(() => visibleProjects.find((p) => p.projectId === selectedProjectId) || visibleProjects[0] || null, [visibleProjects, selectedProjectId]);
+
+      useEffect(() => {
+        if (activeProject) {
+          if (activeProject.projectId !== selectedProjectId) setSelectedProjectId(activeProject.projectId);
+          if (selectedPeriodIdx >= activeProject.periods.length) setSelectedPeriodIdx(Math.max(0, activeProject.periods.length - 1));
+        }
+      }, [activeProject, selectedProjectId, selectedPeriodIdx]);
+
+      const activePeriod = activeProject ? activeProject.periods[selectedPeriodIdx] || activeProject.periods[0] : null;
+
+      const computedKpis = useMemo(() => {
+        if (!activeProject || !activePeriod) return [];
+        return computePeriodKPIs(activeProject, selectedPeriodIdx, wbsFilter, customKpis);
+      }, [activeProject, activePeriod, selectedPeriodIdx, wbsFilter, customKpis]);
+
+      const getKpi = (code) => computedKpis.find((k) => k.code === code);
+
+      const trendSeries = useMemo(() => {
+        if (!activeProject) return [];
+        return activeProject.periods.map((p) => ({
+          period: p.periodLabel,
+          plannedPhys: Number((calcWeightedProgress(p.wbs, 'plannedPct') || 0).toFixed(1)),
+          actualPhys: Number((calcWeightedProgress(p.wbs, 'actualPct') || 0).toFixed(1)),
+          financialPct: p.financialProgressPct,
+          pv: convertMoney(p.pv, activeProject.baseCurrency, displayCurrency),
+          ev: convertMoney(p.ev, activeProject.baseCurrency, displayCurrency),
+          ac: convertMoney(p.ac, activeProject.baseCurrency, displayCurrency),
+          plannedCF: convertMoney(p.finance?.plannedCashFlow, activeProject.baseCurrency, displayCurrency),
+          actualCF: convertMoney(p.finance?.actualCashFlow, activeProject.baseCurrency, displayCurrency),
+          spi: Number((safeDiv(p.ev, p.pv) || 0).toFixed(2)),
+          cpi: Number((safeDiv(p.ev, p.ac) || 0).toFixed(2)),
+          machineUtil: Number((safeDiv(p.resources?.productiveMachineHours * 100, p.resources?.availableMachineHours) || 0).toFixed(1)),
+        }));
+      }, [activeProject, displayCurrency]);
+
+      const createRealProject = () => {
+        const newId = `REAL-PRJ-${Date.now().toString().slice(-4)}`;
+        const template = JSON.parse(JSON.stringify(buildInitialDemoData()[0]));
+        template.projectId = newId;
+        template.dataSpace = 'production';
+        template.code = `PRJ-${Date.now().toString().slice(-4)}`;
+        template.titleFa = `پروژه واقعی جدید (${toFaNum(projects.filter((p) => p.dataSpace === 'production').length + 1)})`;
+        template.periods = [template.periods[3]];
+        template.periods[0].periodLabel = 'دوره اول (واقعی)';
+        template.periods[0].isLocked = false;
+        template.images = [];
+        setProjects((prev) => [...prev, template]);
+        setWorkspaceMode('production');
+        setSelectedProjectId(newId);
+        setSelectedPeriodIdx(0);
+        addAudit('ایجاد پروژه واقعی', `پروژه واقعی ${template.titleFa} ایجاد شد.`);
+        showToast('پروژه واقعی جدید در فضای عملیاتی ایجاد شد.', 'success');
+      };
+
+      const handleFilesSelected = async (fileList) => {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+        const file = files[0];
+        const text = await file.text();
+        if (file.name.toLowerCase().endsWith('.json')) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed.projectId && parsed.periods) {
+              const importedProject = { ...parsed, dataSpace: workspaceMode };
+              setProjects((prev) => {
+                const exists = prev.some((p) => p.projectId === importedProject.projectId);
+                return exists ? prev.map((p) => (p.projectId === importedProject.projectId ? importedProject : p)) : [...prev, importedProject];
+              });
+              setSelectedProjectId(importedProject.projectId);
+              addAudit('ورود فایل JSON', `فایل ${file.name} با موفقیت ثبت شد.`);
+              showToast(`فایل JSON (${file.name}) با موفقیت بارگذاری شد.`, 'success');
+              setShowImportModal(false);
+            } else {
+              setValidationReport({ errors: ['ساختار JSON فاقد projectId یا periods است.'], warnings: [] });
+            }
+          } catch (err) {
+            setValidationReport({ errors: [`خطای نحوی JSON: ${err.message}`], warnings: [] });
+          }
+          return;
+        }
+        const { headers, rows } = parseCSVText(text);
+        const initialMap = {};
+        headers.forEach((h) => { initialMap[h] = autoMapColumn(h); });
+        setColumnMapping(initialMap);
+        setImportPreview({ fileName: file.name, headers, rows });
+
+        const errors = [];
+        const warnings = [];
+        if (rows.length === 0) errors.push('فایل CSV فاقد ردیف داده است.');
+        let weightSum = 0, hasWeight = false;
+        rows.forEach((r, idx) => {
+          Object.entries(r).forEach(([k, v]) => {
+            if (v === '') warnings.push(`مقدار خالی در ردیف ${toFaNum(idx + 2)} ستون «${k}»`);
+            if (initialMap[k] === 'weight_pct' && v !== '') { hasWeight = true; weightSum += Number(v) || 0; }
+          });
+        });
+        if (hasWeight && Math.abs(weightSum - 100) > 0.1) {
+          errors.push(`مغایرت مجموع وزن WBS: مجموع ${toFaNum(weightSum)}٪ است و باید ۱۰۰٪ باشد.`);
+        }
+        setValidationReport({ errors, warnings });
+      };
+
+      const commitCsvImport = () => {
+        if (!importPreview || !activeProject || !activePeriod) return;
+        if (activePeriod.isLocked) {
+          showToast('این دوره قفل شده است. ابتدا قفل را در صفحه تنظیمات باز کنید.', 'error');
+          return;
+        }
+        const wbsMapped = importPreview.rows.map((r, i) => {
+          const getV = (stdKey) => {
+            const orig = Object.keys(columnMapping).find((k) => columnMapping[k] === stdKey);
+            return orig ? r[orig] : '';
+          };
+          return {
+            wbsCode: getV('wbs_code') || `WBS-IMP-${i + 1}`,
+            nameFa: getV('wbs_name') || `بسته کاری ${i + 1}`,
+            unit: 'واردشده از CSV',
+            weight: getV('weight_pct') !== '' ? Number(getV('weight_pct')) : null,
+            plannedPct: getV('planned_physical_pct') !== '' ? Number(getV('planned_physical_pct')) : null,
+            actualPct: getV('actual_physical_pct') !== '' ? Number(getV('actual_physical_pct')) : null,
+          };
+        }).filter((w) => w.weight !== null);
+
+        if (wbsMapped.length > 0) {
+          setProjects((prev) => prev.map((p) => p.projectId !== activeProject.projectId ? p : {
+            ...p, periods: p.periods.map((per, idx) => idx === selectedPeriodIdx ? { ...per, wbs: wbsMapped } : per),
+          }));
+          addAudit('ثبت نهایی CSV', `${toFaNum(wbsMapped.length)} رکورد از ${importPreview.fileName} ثبت شد.`);
+          showToast('داده‌های CSV با موفقیت ثبت و شاخص‌ها بازمحاسبه شدند.', 'success');
+          setImportPreview(null);
+          setValidationReport(null);
+          setShowImportModal(false);
+        } else {
+          showToast('ستون وزن (weight_pct) معتبر نگاشت نشده است.', 'error');
+        }
+      };
+
+      const handleExport = (type) => {
+        if (!activeProject || !activePeriod) return;
+        const tag = `${activeProject.code}_${activePeriod.periodKey}`;
+        if (type === 'project_json') downloadFile(JSON.stringify(activeProject, null, 2), `${tag}_full_project.json`, 'application/json;charset=utf-8');
+        else if (type === 'kpi_json') downloadFile(JSON.stringify(computedKpis, null, 2), `${tag}_kpis.json`, 'application/json;charset=utf-8');
+        else if (type === 'report_json') downloadFile(JSON.stringify({ title: 'گزارش ماهانه تحلیل شاخص‌های کلیدی عملکرد و ارزیابی وضعیت پروژه', project: activeProject.titleFa, period: activePeriod.periodLabel, kpis: computedKpis, risks: activeProject.risks, issues: activeProject.issues }, null, 2), `${tag}_monthly_report.json`, 'application/json;charset=utf-8');
+        else if (type === 'kpi_csv') exportCSVWithBOM(computedKpis.map((k) => ({ project_code: activeProject.code, period_key: activePeriod.periodKey, kpi_code: k.code, title_fa: k.titleFa, framework: k.framework, actual_value: k.actualValue ?? 'فاقد اطلاعات کافی', target_value: k.targetValue, trend: k.trend, status: k.status })), `${tag}_kpi_bank.csv`);
+        else if (type === 'schedule_csv') exportCSVWithBOM(activePeriod.wbs.map((w) => ({ project_code: activeProject.code, period_key: activePeriod.periodKey, wbs_code: w.wbsCode, wbs_name: w.nameFa, weight_pct: w.weight, planned_physical_pct: w.plannedPct, actual_physical_pct: w.actualPct })), `${tag}_schedule_wbs.csv`);
+        else if (type === 'finance_csv') { const f = activePeriod.finance; exportCSVWithBOM([{ project_code: activeProject.code, period_key: activePeriod.periodKey, currency: activeProject.baseCurrency, approved_budget: f.approvedBudgetToDate, actual_cost: f.actualCostToDate, certified_receivables: f.certifiedReceivables, collected_receipts: f.collectedReceipts, overdue_receivables: f.overdueReceivables, current_payables: f.currentPayables, planned_cashflow: f.plannedCashFlow, actual_cashflow: f.actualCashFlow }], `${tag}_finance.csv`); }
+        else if (type === 'eng_exec_csv') exportCSVWithBOM([{ project_code: activeProject.code, period_key: activePeriod.periodKey, planned_docs: activePeriod.engineering.plannedDocs, approved_docs: activePeriod.engineering.approvedDocs, on_time_deliveries: activePeriod.procurement.onTimeDeliveries, wasted_qty: activePeriod.procurement.wastedQty }], `${tag}_engineering_execution.csv`);
+        else if (type === 'resources_csv') { const r = activePeriod.resources; exportCSVWithBOM([{ project_code: activeProject.code, period_key: activePeriod.periodKey, planned_man_hours: r.plannedManHours, actual_man_hours: r.actualManHours, actual_output: r.actualOutput, available_machine_hours: r.availableMachineHours, productive_machine_hours: r.productiveMachineHours, downtime_machine_hours: r.downtimeMachineHours }], `${tag}_resources_machinery.csv`); }
+        else if (type === 'risk_qhse_csv') exportCSVWithBOM(activeProject.risks.map((rk) => ({ project_code: activeProject.code, period_key: activePeriod.periodKey, risk_id: rk.id, title_fa: rk.titleFa, probability: rk.prob, impact: rk.impact, exposure: rk.prob * rk.impact, status: rk.status, owner: rk.owner })), `${tag}_risk_qhse.csv`);
+        addAudit('خروجی اطلاعات', `فایل خروجی ${type} صادر شد.`);
+        showToast('فایل خروجی با موفقیت تولید و دانلود شد.', 'success');
+      };
+
+      const toggleSnapshotLock = () => {
+        if (!activeProject || !activePeriod) return;
+        setProjects((prev) => prev.map((p) => p.projectId !== activeProject.projectId ? p : {
+          ...p, periods: p.periods.map((per, idx) => idx === selectedPeriodIdx ? { ...per, isLocked: !per.isLocked } : per),
+        }));
+        showToast(`تصویر ماهانه ${activePeriod.periodLabel} ${!activePeriod.isLocked ? 'قفل شد' : 'بازگشایی شد'}.`, 'info');
+      };
+
+      const updateIpmaScore = (code, newScore) => {
+        if (!activeProject) return;
+        setProjects((prev) => prev.map((p) => p.projectId !== activeProject.projectId ? p : {
+          ...p, ipmaAssessments: p.ipmaAssessments.map((item) => item.code === code ? { ...item, score: Number(newScore) } : item),
+        }));
+      };
+
+      const handleAddProjectImage = (imgObj) => {
+        if (!activeProject) return;
+        setProjects((prev) => prev.map((p) => p.projectId === activeProject.projectId ? { ...p, images: [imgObj, ...(p.images || [])] } : p));
+        addAudit('افزودن تصویر', `تصویر «${imgObj.caption}» اضافه شد.`);
+        showToast('تصویر جدید با موفقیت به گالری پروژه اضافه شد.', 'success');
+      };
+
+      const handleDeleteProjectImage = (imgId) => {
+        if (!activeProject) return;
+        setProjects((prev) => prev.map((p) => p.projectId === activeProject.projectId ? { ...p, images: (p.images || []).filter((i) => i.id !== imgId) } : p));
+        showToast('تصویر از گالری حذف شد.', 'info');
+      };
+
+      const handleUpdateProjectImageUrl = (imgId, newUrl) => {
+        if (!activeProject || !newUrl) return;
+        setProjects((prev) => prev.map((p) => p.projectId === activeProject.projectId ? { ...p, images: (p.images || []).map((i) => i.id === imgId ? { ...i, url: newUrl } : i) } : p));
+        showToast('لینک تصویر بروزرسانی شد.', 'success');
+      };
+
+      const renderPageContent = () => {
+        if (!activeProject || !activePeriod) {
+          return (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+              <p className="text-slate-600 mb-4 text-sm">در فضای «اطلاعات واقعی پروژه» هنوز پروژه‌ای ثبت نشده است.</p>
+              <button onClick={createRealProject} className="inline-flex items-center gap-2 bg-[#0A192F] text-white px-5 py-2.5 rounded-xl text-xs font-bold hover:bg-sky-700">
+                <Icons.Plus className="w-4 h-4" /> ایجاد اولین پروژه واقعی
+              </button>
+            </div>
+          );
+        }
+
+        const spiKpi = getKpi('SCH-04');
+        const cpiKpi = getKpi('SCH-05');
+        const physKpi = getKpi('SCP-01');
+        const riskKpi = getKpi('RSK-03');
+        const capaKpi = getKpi('KZN-03');
+        const finCollKpi = getKpi('FIN-06');
+
+        switch (activePage) {
+          case 'dashboard': {
+            const plannedPhysVal = calcWeightedProgress(activePeriod.wbs, 'plannedPct');
+            const actualPhysVal = physKpi?.actualValue;
+            return (
+              <div className="space-y-6">
+                {/* بنر گرافیکی مدیریتی با گیج‌های دایره‌ای */}
+                <div className="rounded-2xl p-5 md:p-6 text-white shadow-lg border border-slate-800 relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #0A192F 0%, #112240 55%, #1E293B 100%)' }}>
+                  <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'linear-gradient(to right, #38bdf8 1px, transparent 1px), linear-gradient(to bottom, #38bdf8 1px, transparent 1px)', backgroundSize: '28px 28px' }}></div>
+                  <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30 px-2.5 py-0.5 rounded-full"><Icons.Sparkles className="w-3.5 h-3.5" /> پایش هوشمند عملکرد پروژه</span>
+                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${activeProject.dataSpace === 'demo_sample' ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'}`}>
+                          {activeProject.dataSpace === 'demo_sample' ? 'اطلاعات آزمایشی' : 'اطلاعات واقعی پروژه'}
+                        </span>
+                      </div>
+                      <h2 className="text-lg md:text-xl font-extrabold">{activeProject.titleFa}</h2>
+                      <p className="text-xs text-slate-300 mt-1">دوره گزارش: {activePeriod.periodLabel} | تاریخ مبنا: {activePeriod.dataDate} | کارفرما: {activeProject.employer}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button onClick={() => setShowImportModal(true)} className="inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-[#0A192F] font-bold px-3.5 py-2 rounded-xl text-xs shadow">
+                        <Icons.Upload className="w-4 h-4" /> ورود فایل (JSON / CSV)
+                      </button>
+                      <button onClick={() => setShowExportModal(true)} className="inline-flex items-center gap-1.5 bg-amber-500 hover:bg-amber-400 text-[#0A192F] font-bold px-3.5 py-2 rounded-xl text-xs shadow">
+                        <Icons.Download className="w-4 h-4" /> خروجی گرفتن
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <CircularGauge label="پیشرفت فیزیکی وزنی" value={actualPhysVal} max={100} displayText={`${formatNum(actualPhysVal, 1)}٪`} color="#10B981" sublabel={`برنامه‌ای: ${formatNum(plannedPhysVal, 1)}٪`} />
+                    <CircularGauge label="پیشرفت زمانی" value={activePeriod.timeProgressPct} max={100} displayText={`${formatNum(activePeriod.timeProgressPct, 1)}٪`} color="#0EA5E9" sublabel={`تأخیر بحرانی: ${toFaNum(activePeriod.criticalPathDelayDays)} روز`} />
+                    <CircularGauge label="پیشرفت مالی" value={activePeriod.financialProgressPct} max={100} displayText={`${formatNum(activePeriod.financialProgressPct, 1)}٪`} color="#F59E0B" sublabel={`برنامه‌ای: ${formatNum(activePeriod.plannedFinancialProgressPct, 1)}٪`} />
+                    <CircularGauge label="شاخص زمان‌بندی (SPI)" value={(spiKpi?.actualValue || 0) * 100} max={120} displayText={formatNum(spiKpi?.actualValue, 2)} color={spiKpi?.status === 'مطلوب' ? '#10B981' : spiKpi?.status === 'هشدار' ? '#F59E0B' : '#EF4444'} sublabel={`وضعیت: ${spiKpi?.status || '-'}`} />
+                    <CircularGauge label="شاخص هزینه (CPI)" value={(cpiKpi?.actualValue || 0) * 100} max={120} displayText={formatNum(cpiKpi?.actualValue, 2)} color={cpiKpi?.status === 'مطلوب' ? '#10B981' : cpiKpi?.status === 'هشدار' ? '#F59E0B' : '#EF4444'} sublabel={`وضعیت: ${cpiKpi?.status || '-'}`} />
+                  </div>
+                </div>
+
+                {/* کارت‌های کلیدی همراه با مینی‌نمودار روند */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="شاخص عملکرد زمان‌بندی (SPI)" subtitle="فرمول: EV / PV" valueStr={formatNum(spiKpi?.actualValue, 2)} status={spiKpi?.status} trend={spiKpi?.trend} sparkData={trendSeries.map((t) => t.spi)} footer={`ماه قبل: ${formatNum(spiKpi?.previousValue, 2)} | هدف: ${formatNum(spiKpi?.targetValue, 2)}`} />
+                  <KPICard title="شاخص عملکرد هزینه (CPI)" subtitle="فرمول: EV / AC" valueStr={formatNum(cpiKpi?.actualValue, 2)} status={cpiKpi?.status} trend={cpiKpi?.trend} sparkData={trendSeries.map((t) => t.cpi)} footer={`ماه قبل: ${formatNum(cpiKpi?.previousValue, 2)} | هدف: ${formatNum(cpiKpi?.targetValue, 2)}`} />
+                  <KPICard title="پیشرفت فیزیکی وزنی کل" subtitle="تفکیک‌شده از پیشرفت زمانی و مالی" valueStr={`${formatNum(physKpi?.actualValue, 1)}٪`} status={physKpi?.status} trend={physKpi?.trend} sparkData={trendSeries.map((t) => t.actualPhys)} footer={`برنامه‌ای: ${formatNum(plannedPhysVal, 1)}٪ | مالی: ${formatNum(activePeriod.financialProgressPct, 1)}٪`} />
+                  <KPICard title="نسبت وصول مطالبات" subtitle="دریافتی‌ها / مطالبات سررسیدشده" valueStr={`${formatNum(finCollKpi?.actualValue, 1)}٪`} status={finCollKpi?.status} trend={finCollKpi?.trend} footer={`مطالبات معوق: ${formatMoney(activePeriod.finance.overdueReceivables, activeProject.baseCurrency, displayCurrency)}`} />
+                </div>
+
+                {/* نمودارهای S-Curve و EVM */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-1">منحنی S پیشرفت پروژه (فیزیکی برنامه‌ای، واقعی وزنی و مالی)</h3>
+                    <p className="text-xs text-slate-500 mb-4">تفکیک کامل پیشرفت فیزیکی وزنی از پیشرفت مالی</p>
+                    <ChartBox
+                      type="line"
+                      data={{
+                        labels: trendSeries.map((t) => t.period),
+                        datasets: [
+                          { label: 'فیزیکی برنامه‌ای (٪)', data: trendSeries.map((t) => t.plannedPhys), borderColor: '#0A192F', backgroundColor: '#0A192F', tension: 0.3, borderWidth: 2.5 },
+                          { label: 'فیزیکی واقعی وزنی (٪)', data: trendSeries.map((t) => t.actualPhys), borderColor: '#10B981', backgroundColor: '#10B981', tension: 0.3, borderWidth: 2.5 },
+                          { label: 'پیشرفت مالی (٪)', data: trendSeries.map((t) => t.financialPct), borderColor: '#F59E0B', backgroundColor: '#F59E0B', borderDash: [5, 5], tension: 0.3, borderWidth: 2 },
+                        ],
+                      }}
+                    />
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-1">عملکرد ارزش کسب‌شده (EVM: PV / EV / AC)</h3>
+                    <p className="text-xs text-slate-500 mb-4">واحد نمایشی: {CURRENCY_META[displayCurrency].label}</p>
+                    <ChartBox
+                      type="bar"
+                      data={{
+                        labels: trendSeries.map((t) => t.period),
+                        datasets: [
+                          { label: 'ارزش برنامه‌ریزی‌شده (PV)', data: trendSeries.map((t) => t.pv), backgroundColor: '#1e3a5f', borderRadius: 6 },
+                          { label: 'ارزش کسب‌شده (EV)', data: trendSeries.map((t) => t.ev), backgroundColor: '#10B981', borderRadius: 6 },
+                          { label: 'هزینه واقعی (AC)', data: trendSeries.map((t) => t.ac), backgroundColor: '#EF4444', borderRadius: 6 },
+                        ],
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* کارت‌های خلاصه ۳ چارچوب */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <div className="flex items-center justify-between mb-3"><span className="text-sm font-bold text-[#0A192F]">چارچوب ۱: کایزن و بهبود مستمر</span><StatusBadge status={capaKpi?.status} /></div>
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex justify-between"><span>نرخ تکمیل اقدامات اصلاحی (CAPA):</span><strong className="text-slate-900">{formatNum(capaKpi?.actualValue, 1)}٪</strong></div>
+                      <div className="flex justify-between"><span>چرخه‌های موفق PDCA:</span><strong className="text-slate-900">{toFaNum(activePeriod.kaizen.pdcaCompleted)} چرخه</strong></div>
+                      <div className="flex justify-between"><span>صرفه‌جویی تأییدشده:</span><strong className="text-emerald-700">{formatMoney(activePeriod.kaizen.verifiedSaving, activeProject.baseCurrency, displayCurrency)}</strong></div>
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <div className="flex items-center justify-between mb-3"><span className="text-sm font-bold text-[#0A192F]">چارچوب ۲: PMBOK نسخه هشتم</span><StatusBadge status={spiKpi?.status} /></div>
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex justify-between"><span>انطباق حکمرانی:</span><strong className="text-slate-900">{formatNum(getKpi('GOV-01')?.actualValue, 1)}٪</strong></div>
+                      <div className="flex justify-between"><span>تأخیر مسیر بحرانی:</span><strong className="text-rose-700">{toFaNum(activePeriod.criticalPathDelayDays)} روز</strong></div>
+                      <div className="flex justify-between"><span>امتیاز مواجهه با ریسک:</span><strong className="text-slate-900">{toFaNum(riskKpi?.actualValue)}</strong></div>
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <div className="flex items-center justify-between mb-3"><span className="text-sm font-bold text-[#0A192F]">چارچوب ۳: شایستگی IPMA ICB4</span><span className="text-[10px] px-2 py-0.5 bg-slate-100 text-slate-700 rounded-full font-bold">مبتنی بر شواهد</span></div>
+                    <div className="space-y-2 text-xs text-slate-600">
+                      <div className="flex justify-between"><span>میانگین ۲۹ مؤلفه:</span><strong className="text-slate-900">{formatNum(activeProject.ipmaAssessments.reduce((a, b) => a + b.score, 0) / 29, 2)} از {toFaNum(ipmaScaleMax)}</strong></div>
+                      <div className="flex justify-between"><span>مؤلفه‌های دارای شکاف (&lt;۴):</span><strong className="text-amber-700">{toFaNum(activeProject.ipmaAssessments.filter((i) => i.score < 4).length)} مؤلفه</strong></div>
+                      <div className="text-[11px] text-slate-400">ارزیابی صرفاً بر اساس شواهد و ارزیاب مجاز</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          case 'portfolio': {
+            const rows = visibleProjects.map((p) => {
+              const lp = p.periods[p.periods.length - 1];
+              return {
+                projectId: p.projectId, code: p.code, titleFa: p.titleFa, periodLabel: lp.periodLabel,
+                phys: Number((calcWeightedProgress(lp.wbs, 'actualPct') || 0).toFixed(1)),
+                spi: Number((safeDiv(lp.ev, lp.pv) || 0).toFixed(2)),
+                cpi: Number((safeDiv(lp.ev, lp.ac) || 0).toFixed(2)),
+                cpDelay: lp.criticalPathDelayDays, bac: p.bac, baseCurrency: p.baseCurrency,
+              };
+            });
+            return (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h2 className="text-lg font-extrabold text-[#0A192F]">مدیریت و مقایسه سبد پروژه‌ها</h2><p className="text-xs text-slate-500">مقایسه هم‌زمان عملکرد پروژه‌های فعال</p></div>
+                  <button onClick={createRealProject} className="inline-flex items-center gap-2 bg-[#0A192F] text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-700"><Icons.Plus className="w-4 h-4" /> ایجاد پروژه واقعی جدید</button>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+                  <table className="w-full text-right text-xs">
+                    <thead className="bg-slate-50 text-slate-600 border-b">
+                      <tr><th className="p-3">کد</th><th className="p-3">عنوان پروژه</th><th className="p-3">دوره</th><th className="p-3">بودجه (BAC)</th><th className="p-3">فیزیکی وزنی</th><th className="p-3">SPI</th><th className="p-3">CPI</th><th className="p-3">تأخیر بحرانی</th><th className="p-3">اقدام</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {rows.map((r) => (
+                        <tr key={r.projectId} className="hover:bg-slate-50">
+                          <td className="p-3 font-mono font-bold text-[#1e3a5f]">{r.code}</td>
+                          <td className="p-3 font-bold text-slate-900">{r.titleFa}</td>
+                          <td className="p-3">{r.periodLabel}</td>
+                          <td className="p-3">{formatMoney(r.bac, r.baseCurrency, displayCurrency)}</td>
+                          <td className="p-3 font-bold">{formatNum(r.phys, 1)}٪</td>
+                          <td className="p-3"><StatusBadge status={evaluateStatus(r.spi, 1, 0.9, 'higher_is_better')} /> <span className="mr-1 font-bold">{formatNum(r.spi, 2)}</span></td>
+                          <td className="p-3"><StatusBadge status={evaluateStatus(r.cpi, 1, 0.92, 'higher_is_better')} /> <span className="mr-1 font-bold">{formatNum(r.cpi, 2)}</span></td>
+                          <td className="p-3">{toFaNum(r.cpDelay)} روز</td>
+                          <td className="p-3"><button onClick={() => { setSelectedProjectId(r.projectId); setActivePage('dashboard'); }} className="text-sky-700 font-bold hover:underline">مشاهده</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-4">مقایسه شاخص‌های SPI و CPI پروژه‌ها</h3>
+                  <ChartBox
+                    type="bar"
+                    heightClass="h-64"
+                    data={{
+                      labels: rows.map((r) => r.code),
+                      datasets: [
+                        { label: 'شاخص زمان‌بندی (SPI)', data: rows.map((r) => r.spi), backgroundColor: '#1e3a5f', borderRadius: 6 },
+                        { label: 'شاخص هزینه (CPI)', data: rows.map((r) => r.cpi), backgroundColor: '#10B981', borderRadius: 6 },
+                      ],
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          case 'schedule': {
+            const pP = calcWeightedProgress(activePeriod.wbs, 'plannedPct');
+            const aP = calcWeightedProgress(activePeriod.wbs, 'actualPct');
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="پیشرفت فیزیکی واقعی (وزنی)" valueStr={`${formatNum(aP, 1)}٪`} status={physKpi?.status} footer={`برنامه‌ای: ${formatNum(pP, 1)}٪`} />
+                  <KPICard title="پیشرفت زمانی (Time)" valueStr={`${formatNum(activePeriod.timeProgressPct, 1)}٪`} status="مطلوب" footer={`مبنا: ${activeProject.baselineVersion}`} />
+                  <KPICard title="پیشرفت مالی (Financial)" valueStr={`${formatNum(activePeriod.financialProgressPct, 1)}٪`} status="هشدار" footer={`برنامه‌ای مالی: ${formatNum(activePeriod.plannedFinancialProgressPct, 1)}٪`} />
+                  <KPICard title="پیش‌بینی تاریخ اتمام" valueStr={activeProject.forecastFinishDate} status={activePeriod.criticalPathDelayDays > 0 ? 'بحرانی' : 'مطلوب'} footer={`تاریخ مبنا: ${activeProject.baselineFinishDate}`} />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-4">فعالیت‌های کلیدی، مسیر بحرانی و نقاط عطف</h3>
+                  <table className="w-full text-right text-xs">
+                    <thead className="bg-slate-50 text-slate-600 border-b">
+                      <tr><th className="p-3">کد</th><th className="p-3">عنوان فعالیت</th><th className="p-3">مسیر بحرانی</th><th className="p-3">نقطه عطف</th><th className="p-3">شناوری</th><th className="p-3">پایان مبنا</th><th className="p-3">پیش‌بینی</th><th className="p-3">تأخیر (روز)</th><th className="p-3">وضعیت</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeProject.activities.map((a) => (
+                        <tr key={a.id} className="hover:bg-slate-50">
+                          <td className="p-3 font-mono font-bold">{a.id}</td>
+                          <td className="p-3 font-medium text-slate-900">{a.nameFa}</td>
+                          <td className="p-3">{a.isCritical ? <span className="text-rose-600 font-bold">بحرانی</span> : 'عادی'}</td>
+                          <td className="p-3">{a.isMilestone ? '★ نقطه عطف' : '-'}</td>
+                          <td className="p-3">{toFaNum(a.floatDays)} روز</td>
+                          <td className="p-3">{a.plannedFinish}</td>
+                          <td className="p-3">{a.forecastFinish}</td>
+                          <td className={`p-3 font-bold ${a.delayDays > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{toFaNum(a.delayDays)}</td>
+                          <td className="p-3">{a.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          }
+
+          case 'finance': {
+            const f = activePeriod.finance;
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="مبلغ قرارداد اصلاحی" valueStr={formatMoney(activeProject.revisedContractValue, activeProject.baseCurrency, displayCurrency)} footer={`اولیه: ${formatMoney(activeProject.initialContractValue, activeProject.baseCurrency, displayCurrency)}`} />
+                  <KPICard title="هزینه واقعی (AC)" valueStr={formatMoney(activePeriod.ac, activeProject.baseCurrency, displayCurrency)} status={cpiKpi?.status} footer={`بودجه مصوب: ${formatMoney(activeProject.bac, activeProject.baseCurrency, displayCurrency)}`} />
+                  <KPICard title="مطالبات قطعی" valueStr={formatMoney(f.certifiedReceivables, activeProject.baseCurrency, displayCurrency)} footer={`دریافتی‌ها: ${formatMoney(f.collectedReceipts, activeProject.baseCurrency, displayCurrency)}`} />
+                  <KPICard title="بدهی‌های جاری" valueStr={formatMoney(f.currentPayables, activeProject.baseCurrency, displayCurrency)} status={getKpi('FIN-10')?.status} footer={`نسبت مطالبات به بدهی: ${formatNum(getKpi('FIN-10')?.actualValue, 2)}`} />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-1">نمودار جریان نقدینگی خالص (برنامه‌ای در برابر واقعی)</h3>
+                  <p className="text-xs text-slate-500 mb-4">واحد نمایشی: {CURRENCY_META[displayCurrency].label}</p>
+                  <ChartBox
+                    type="bar"
+                    data={{
+                      labels: trendSeries.map((t) => t.period),
+                      datasets: [
+                        { label: 'جریان نقد برنامه‌ای', data: trendSeries.map((t) => t.plannedCF), backgroundColor: '#1e3a5f', borderRadius: 6 },
+                        { label: 'جریان نقد واقعی', data: trendSeries.map((t) => t.actualCF), backgroundColor: '#10B981', borderRadius: 6 },
+                      ],
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          case 'engineering': {
+            const eng = activePeriod.engineering;
+            const appRate = safeDiv(eng.approvedDocs * 100, eng.plannedDocs);
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="مدارک برنامه‌ای (MDR)" valueStr={toFaNum(eng.plannedDocs)} footer="کل مدارک برنامه‌ای تا تاریخ گزارش" />
+                  <KPICard title="مدارک ارسال‌شده" valueStr={toFaNum(eng.submittedDocs)} footer={`نرخ ارسال: ${formatNum(safeDiv(eng.submittedDocs * 100, eng.plannedDocs), 1)}٪`} />
+                  <KPICard title="مدارک تأییدشده" valueStr={toFaNum(eng.approvedDocs)} status={evaluateStatus(appRate, 90, 80, 'higher_is_better')} footer={`نرخ تأیید: ${formatNum(appRate, 1)}٪`} />
+                  <KPICard title="میانگین زمان تأیید مدارک" valueStr={`${formatNum(eng.avgDocApprovalDays, 1)} روز`} status={evaluateStatus(eng.avgDocApprovalDays, 10, 14, 'lower_is_better')} footer="هدف مصوب: ۱۰ روز کاری" />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 text-xs text-slate-600 leading-7 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-2">تحلیل تخصصی وضعیت مهندسی</h3>
+                  <p>در دوره {activePeriod.periodLabel}، تعداد {toFaNum(eng.approvedDocs)} مدرک از {toFaNum(eng.plannedDocs)} مدرک برنامه‌ای به تأیید مشاور رسیده است ({formatNum(appRate, 1)}٪). میانگین زمان گردش و تأیید مدارک {formatNum(eng.avgDocApprovalDays, 1)} روز ثبت شده است.</p>
+                </div>
+              </div>
+            );
+          }
+
+          case 'execution': {
+            const sumW = activePeriod.wbs.reduce((a, b) => a + (b.weight || 0), 0);
+            const wP = calcWeightedProgress(activePeriod.wbs, 'plannedPct');
+            const wA = calcWeightedProgress(activePeriod.wbs, 'actualPct');
+            return (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#0A192F]">ساختار شکست کار (WBS) و محاسبه زنده پیشرفت فیزیکی وزنی</h3>
+                      <p className="text-xs text-slate-500">فرمول: Σ(Wi × Pi) / ΣWi — مجموع وزن مصوب: {toFaNum(sumW)}٪</p>
+                    </div>
+                    <div className="text-xs bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl font-bold text-[#0A192F]">
+                      پیشرفت وزنی واقعی: {formatNum(wA, 2)}٪ (برنامه‌ای: {formatNum(wP, 2)}٪)
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-right text-xs">
+                      <thead className="bg-slate-50 text-slate-600 border-b">
+                        <tr><th className="p-3">کد WBS</th><th className="p-3">عنوان بسته کاری</th><th className="p-3">واحد</th><th className="p-3">وزن (٪)</th><th className="p-3">برنامه‌ای (٪)</th><th className="p-3">واقعی (٪)</th><th className="p-3">سهم وزنی</th><th className="p-3">انحراف</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activePeriod.wbs.map((w) => {
+                          const dev = w.actualPct - w.plannedPct;
+                          return (
+                            <tr key={w.wbsCode} className="hover:bg-slate-50">
+                              <td className="p-3 font-mono font-bold">{w.wbsCode}</td>
+                              <td className="p-3 font-medium text-slate-900">{w.nameFa}</td>
+                              <td className="p-3">{w.unit}</td>
+                              <td className="p-3">{formatNum(w.weight, 1)}٪</td>
+                              <td className="p-3">{formatNum(w.plannedPct, 1)}٪</td>
+                              <td className="p-3 font-bold text-[#0A192F]">{formatNum(w.actualPct, 1)}٪</td>
+                              <td className="p-3">{formatNum((w.weight * w.actualPct) / 100, 2)}٪</td>
+                              <td className={`p-3 font-bold ${dev < 0 ? 'text-rose-600' : 'text-emerald-600'}`}>{formatNum(dev, 1)}٪</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <KPICard title="تأمین به‌موقع مصالح" valueStr={`${formatNum(getKpi('RES-09')?.actualValue, 1)}٪`} status={getKpi('RES-09')?.status} footer={`${toFaNum(activePeriod.procurement.onTimeDeliveries)} از ${toFaNum(activePeriod.procurement.plannedDeliveries)} محموله`} />
+                  <KPICard title="درصد ضایعات مصالح" valueStr={`${formatNum(getKpi('RES-10')?.actualValue, 2)}٪`} status={getKpi('RES-10')?.status} footer={`${toFaNum(activePeriod.procurement.wastedQty)} از ${toFaNum(activePeriod.procurement.purchasedQty)} واحد`} />
+                  <KPICard title="نرخ دوباره‌کاری اجرایی" valueStr={`${formatNum(getKpi('KZN-07')?.actualValue, 2)}٪`} status={getKpi('KZN-07')?.status} footer="منبع: واحد کنترل کیفیت" />
+                </div>
+              </div>
+            );
+          }
+
+          case 'resources': {
+            const r = activePeriod.resources;
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="بهره‌وری نیروی انسانی" valueStr={formatNum(getKpi('RES-01')?.actualValue, 3)} status={getKpi('RES-01')?.status} footer={`واحد: ${r.outputUnit} بر نفرساعت`} />
+                  <KPICard title="بهره‌برداری ماشین‌آلات" valueStr={`${formatNum(getKpi('RES-03')?.actualValue, 1)}٪`} status={getKpi('RES-03')?.status} footer={`کار مفید: ${toFaNum(r.productiveMachineHours)} ساعت`} />
+                  <KPICard title="توقف ماشین‌آلات" valueStr={`${formatNum(safeDiv(r.downtimeMachineHours * 100, r.availableMachineHours), 1)}٪`} status="هشدار" footer={`ساعات توقف: ${toFaNum(r.downtimeMachineHours)} ساعت`} />
+                  <KPICard title="نسبت اضافه‌کاری" valueStr={`${formatNum(safeDiv(r.overtimeHours * 100, r.actualManHours), 1)}٪`} footer={`${toFaNum(r.overtimeHours)} نفرساعت`} />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-4">روند بهره‌برداری ماشین‌آلات در دوره‌های ماهانه</h3>
+                  <ChartBox
+                    type="line"
+                    heightClass="h-64"
+                    data={{
+                      labels: trendSeries.map((t) => t.period),
+                      datasets: [{ label: 'بهره‌برداری ماشین‌آلات (٪)', data: trendSeries.map((t) => t.machineUtil), borderColor: '#0EA5E9', backgroundColor: 'rgba(14,165,233,0.15)', fill: true, tension: 0.3, borderWidth: 2.5 }],
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
+          case 'qhse': {
+            const q = activePeriod.qhse;
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <KPICard title="نرخ بستن اقدامات اصلاحی (CAPA)" valueStr={`${formatNum(capaKpi?.actualValue, 1)}٪`} status={capaKpi?.status} footer={`${toFaNum(q.capaClosed)} از ${toFaNum(q.capaDue)}`} />
+                <KPICard title="عدم انطباق‌های باز (NCR)" valueStr={toFaNum(q.openNCR)} status={q.openNCR > 8 ? 'بحرانی' : 'مطلوب'} footer={`بسته‌شده: ${toFaNum(q.closedNCR)}`} />
+                <KPICard title="نواقص تکرارشونده" valueStr={toFaNum(q.recurringDefects)} status={q.recurringDefects > 2 ? 'هشدار' : 'مطلوب'} footer="نیازمند تحلیل ریشه‌ای کایزن" />
+                <KPICard title="حوادث ناتوان‌کننده (LTI)" valueStr={toFaNum(q.lti)} status={q.lti === 0 ? 'مطلوب' : 'بحرانی'} footer={`مشاهدات ایمنی: ${toFaNum(q.safetyObservations)}`} />
+              </div>
+            );
+          }
+
+          case 'risk': {
+            const scaleArr = Array.from({ length: riskScaleMax }, (_, i) => riskScaleMax - i);
+            const colArr = Array.from({ length: riskScaleMax }, (_, i) => i + 1);
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <KPICard title="امتیاز کل مواجهه با ریسک" valueStr={toFaNum(riskKpi?.actualValue)} status={riskKpi?.status} footer={`تعداد ریسک‌های فعال: ${toFaNum(activeProject.risks.length)}`} />
+                  <KPICard title="تکمیل اقدامات پاسخ به ریسک" valueStr={`${formatNum(getKpi('RSK-04')?.actualValue, 1)}٪`} status={getKpi('RSK-04')?.status} />
+                  <KPICard title="مصرف ذخیره احتیاطی" valueStr={`${formatNum(getKpi('RSK-08')?.actualValue, 1)}٪`} status={getKpi('RSK-08')?.status} />
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-3">نقشه حرارتی ریسک ({toFaNum(riskScaleMax)}×{toFaNum(riskScaleMax)})</h3>
+                    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${riskScaleMax}, minmax(0, 1fr))` }}>
+                      {scaleArr.map((prob) =>
+                        colArr.map((imp) => {
+                          const score = prob * imp;
+                          const count = activeProject.risks.filter((rk) => rk.prob === prob && rk.impact === imp).length;
+                          const bg = score >= 15 ? 'bg-rose-600 text-white' : score >= 9 ? 'bg-amber-400 text-slate-900' : 'bg-emerald-100 text-emerald-900';
+                          return (
+                            <div key={`${prob}-${imp}`} className={`${bg} h-12 rounded-lg flex flex-col items-center justify-center text-xs font-bold`}>
+                              <span>{toFaNum(score)}</span>
+                              {count > 0 && <span className="text-[10px] bg-black/20 px-1.5 rounded-full">{toFaNum(count)}</span>}
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                  <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-3">رجیستر ریسک‌های فعال</h3>
+                    <table className="w-full text-right text-xs">
+                      <thead className="bg-slate-50 text-slate-600 border-b">
+                        <tr><th className="p-2.5">کد</th><th className="p-2.5">شرح ریسک</th><th className="p-2.5">حوزه</th><th className="p-2.5">امتیاز</th><th className="p-2.5">باقی‌مانده</th><th className="p-2.5">مسئول</th><th className="p-2.5">وضعیت</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activeProject.risks.map((rk) => (
+                          <tr key={rk.id} className="hover:bg-slate-50">
+                            <td className="p-2.5 font-mono font-bold">{rk.id}</td>
+                            <td className="p-2.5 font-medium text-slate-900">{rk.titleFa}</td>
+                            <td className="p-2.5">{rk.category}</td>
+                            <td className="p-2.5 font-bold text-rose-700">{toFaNum(rk.prob * rk.impact)}</td>
+                            <td className="p-2.5">{toFaNum(rk.residual)}</td>
+                            <td className="p-2.5">{rk.owner}</td>
+                            <td className="p-2.5">{rk.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          case 'kaizen': {
+            const recurringIssues = activeProject.issues.filter((i) => i.isRecurring);
+            const handleAddFiveWhy = (e) => {
+              e.preventDefault();
+              if (!newFiveWhy.problem.trim()) return;
+              const entry = {
+                id: `FW-${Date.now().toString().slice(-3)}`,
+                problem: newFiveWhy.problem,
+                whys: [newFiveWhy.why1, newFiveWhy.why2, newFiveWhy.why3].filter(Boolean),
+                countermeasure: newFiveWhy.countermeasure || 'تعریف اقدام اصلاحی در کمیته کایزن',
+                pdcaStage: 'Plan',
+                lessonLearned: 'ثبت‌شده در بانک درس‌آموخته‌های پروژه',
+              };
+              setProjects((prev) => prev.map((p) => p.projectId === activeProject.projectId ? { ...p, kaizenFiveWhys: [entry, ...p.kaizenFiveWhys] } : p));
+              setNewFiveWhy({ problem: '', why1: '', why2: '', why3: '', countermeasure: '' });
+              showToast('تحلیل ریشه‌ای ۵ چرا با موفقیت ثبت شد.', 'success');
+            };
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="نرخ اجرای پیشنهادهای بهبود" valueStr={`${formatNum(getKpi('KZN-02')?.actualValue, 1)}٪`} status={getKpi('KZN-02')?.status} footer={`ثبت‌شده: ${toFaNum(activePeriod.kaizen.submitted)}`} />
+                  <KPICard title="چرخه‌های موفق PDCA" valueStr={toFaNum(activePeriod.kaizen.pdcaCompleted)} status="مطلوب" footer={`امتیاز نظام 5S: ${toFaNum(activePeriod.kaizen.fiveSScore)}٪`} />
+                  <KPICard title="صرفه‌جویی مالی تأییدشده" valueStr={formatMoney(activePeriod.kaizen.verifiedSaving, activeProject.baseCurrency, displayCurrency)} status="مطلوب" />
+                  <KPICard title="مشکلات تکرارشونده" valueStr={toFaNum(recurringIssues.length)} status={recurringIssues.length > 0 ? 'هشدار' : 'مطلوب'} footer={`میانگین رفع: ${formatNum(activePeriod.kaizen.avgIssueResolveDays, 1)} روز`} />
+                </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-4">نمودار پارتو (Pareto) علل تأخیر و اتلاف</h3>
+                    <ChartBox
+                      type="bar"
+                      heightClass="h-64"
+                      data={{
+                        labels: ['تأخیر تدارکات', 'تأیید مدارک مهندسی', 'خرابی ماشین‌آلات', 'دوباره‌کاری اجرایی', 'سایر علل'],
+                        datasets: [
+                          { type: 'bar', label: 'سهم فراوانی', data: [38, 27, 19, 10, 6], backgroundColor: '#1e3a5f', borderRadius: 6, yAxisID: 'y' },
+                          { type: 'line', label: 'درصد تجمعی (٪)', data: [38, 65, 84, 94, 100], borderColor: '#EF4444', backgroundColor: '#EF4444', borderWidth: 2.5, yAxisID: 'y1' },
+                        ],
+                      }}
+                      options={{ scales: { y: { position: 'right' }, y1: { position: 'left', min: 0, max: 100, grid: { drawOnChartArea: false } } } }}
+                    />
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-3">ثبت تحلیل ریشه‌ای ۵ چرا (5 Whys) و PDCA</h3>
+                    <form onSubmit={handleAddFiveWhy} className="space-y-2.5 text-xs">
+                      <input value={newFiveWhy.problem} onChange={(e) => setNewFiveWhy({ ...newFiveWhy, problem: e.target.value })} placeholder="شرح مشکل یا انحراف تکرارشونده..." className="w-full border border-slate-300 rounded-xl p-2" required />
+                      <input value={newFiveWhy.why1} onChange={(e) => setNewFiveWhy({ ...newFiveWhy, why1: e.target.value })} placeholder="چرا ۱؟" className="w-full border border-slate-300 rounded-xl p-2" />
+                      <input value={newFiveWhy.why2} onChange={(e) => setNewFiveWhy({ ...newFiveWhy, why2: e.target.value })} placeholder="چرا ۲؟" className="w-full border border-slate-300 rounded-xl p-2" />
+                      <input value={newFiveWhy.why3} onChange={(e) => setNewFiveWhy({ ...newFiveWhy, why3: e.target.value })} placeholder="چرا ۳ (علت ریشه‌ای)؟" className="w-full border border-slate-300 rounded-xl p-2" />
+                      <input value={newFiveWhy.countermeasure} onChange={(e) => setNewFiveWhy({ ...newFiveWhy, countermeasure: e.target.value })} placeholder="اقدام اصلاحی پیشنهادی..." className="w-full border border-slate-300 rounded-xl p-2" />
+                      <button type="submit" className="bg-[#0A192F] text-white px-4 py-2 rounded-xl font-bold hover:bg-sky-700">ثبت در بانک کایزن</button>
+                    </form>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                  <h3 className="text-sm font-bold text-[#0A192F]">سوابق تحلیل ۵ چرا و درس‌آموخته‌ها</h3>
+                  {activeProject.kaizenFiveWhys.map((fw) => (
+                    <div key={fw.id} className="border border-slate-200 rounded-xl p-3.5 text-xs bg-slate-50/50">
+                      <div className="flex justify-between items-center mb-2"><span className="font-bold text-[#0A192F]">{fw.problem}</span><span className="px-2.5 py-0.5 bg-[#0A192F] text-white rounded-full text-[10px]">PDCA: {fw.pdcaStage}</span></div>
+                      <ul className="list-disc list-inside space-y-1 text-slate-600 mb-2">{fw.whys.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                      <p className="text-emerald-800 font-bold">اقدام اصلاحی: {fw.countermeasure}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          case 'pmbok8': {
+            const scores = [
+              Math.min(100, Math.round(getKpi('GOV-01')?.actualValue || 80)),
+              Math.min(100, Math.round(getKpi('ENG-01')?.actualValue || 82)),
+              Math.min(100, Math.round((getKpi('SCH-04')?.actualValue || 0.85) * 100)),
+              Math.min(100, Math.round((getKpi('SCH-05')?.actualValue || 0.9) * 100)),
+              Math.min(100, Math.round(((getKpi('STK-01')?.actualValue || 3.8) / 5) * 100)),
+              Math.min(100, Math.round(getKpi('RES-03')?.actualValue || 78)),
+              Math.min(100, Math.round(getKpi('RSK-04')?.actualValue || 70)),
+            ];
+            return (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-4">ارزیابی ۷ حوزه عملکردی استاندارد PMBOK ویرایش هشتم</h3>
+                  <ChartBox
+                    type="bar"
+                    data={{
+                      labels: ['حکمرانی', 'محدوده', 'زمان‌بندی', 'مالی', 'ذی‌نفعان', 'منابع', 'ریسک'],
+                      datasets: [{ label: 'امتیاز تحقق حوزه (٪)', data: scores, backgroundColor: '#1e3a5f', borderRadius: 8 }],
+                    }}
+                    options={{ scales: { y: { min: 0, max: 100 } } }}
+                  />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-3">ارزیابی انطباق با ۶ اصل کلیدی PMBOK 8</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {PMBOK8_PRINCIPLES.map((pr, idx) => (
+                      <div key={pr.id} className="border border-slate-200 rounded-xl p-3.5 text-xs">
+                        <div className="flex justify-between items-center mb-1"><span className="font-bold text-[#0A192F]">{pr.title}</span><StatusBadge status={idx % 3 === 0 ? 'هشدار' : 'مطلوب'} /></div>
+                        <p className="text-slate-600">{pr.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          case 'ipma': {
+            const calcDomainAvg = (dKey) => {
+              const codes = IPMA_29_CATALOG.filter((c) => c.domainKey === dKey).map((c) => c.code);
+              const items = activeProject.ipmaAssessments.filter((a) => codes.includes(a.code));
+              return Number((items.reduce((s, i) => s + i.score, 0) / Math.max(items.length, 1)).toFixed(2));
+            };
+            const pAvg = calcDomainAvg('Perspective');
+            const pplAvg = calcDomainAvg('People');
+            const prcAvg = calcDomainAvg('Practice');
+            const totalAvg = Number(((pAvg + pplAvg + prcAvg) / 3).toFixed(2));
+            return (
+              <div className="space-y-6">
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900 flex items-start gap-2.5">
+                  <Icons.Info className="w-4 h-4 mt-0.5 shrink-0" />
+                  <p><strong>الزام حرفه‌ای ارزیابی IPMA ICB4:</strong> عملکرد پروژه به‌تنهایی اثبات‌کننده شایستگی فرد نیست. امتیازهای زیر صرفاً بر اساس شواهد و ارزیابی ارزیاب مجاز ثبت می‌شوند.</p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <KPICard title="حوزه نگرش (۵ مؤلفه)" valueStr={`${formatNum(pAvg, 2)} / ${toFaNum(ipmaScaleMax)}`} />
+                  <KPICard title="حوزه افراد (۱۰ مؤلفه)" valueStr={`${formatNum(pplAvg, 2)} / ${toFaNum(ipmaScaleMax)}`} />
+                  <KPICard title="حوزه اجرایی (۱۴ مؤلفه)" valueStr={`${formatNum(prcAvg, 2)} / ${toFaNum(ipmaScaleMax)}`} />
+                  <KPICard title="امتیاز کلی (۲۹ مؤلفه)" valueStr={`${formatNum(totalAvg, 2)} / ${toFaNum(ipmaScaleMax)}`} status={totalAvg >= 4 ? 'مطلوب' : 'هشدار'} />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-3">نمودار راداری حوزه‌های شایستگی IPMA ICB4</h3>
+                  <ChartBox
+                    type="radar"
+                    data={{
+                      labels: ['نگرش و بینش (Perspective)', 'افراد (People)', 'تخصصی و اجرایی (Practice)'],
+                      datasets: [
+                        { label: 'امتیاز ارزیابی مستند', data: [pAvg, pplAvg, prcAvg], borderColor: '#0A192F', backgroundColor: 'rgba(14,165,233,0.28)', borderWidth: 2 },
+                        { label: 'سطح هدف', data: [4.2, 4.2, 4.2], borderColor: '#10B981', backgroundColor: 'transparent', borderDash: [5, 5], borderWidth: 2 },
+                      ],
+                    }}
+                    options={{ scales: { r: { min: 0, max: ipmaScaleMax } } }}
+                  />
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 overflow-x-auto shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-3">جدول کامل ۲۹ مؤلفه شایستگی، تحلیل شکاف و برنامه توسعه</h3>
+                  <table className="w-full text-right text-xs">
+                    <thead className="bg-slate-50 text-slate-600 border-b">
+                      <tr><th className="p-2.5">کد</th><th className="p-2.5">حوزه</th><th className="p-2.5">عنوان شایستگی</th><th className="p-2.5">امتیاز</th><th className="p-2.5">شکاف</th><th className="p-2.5">شواهد مستند</th><th className="p-2.5">پیشنهاد توسعه‌ای</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {IPMA_29_CATALOG.map((cat) => {
+                        const rec = activeProject.ipmaAssessments.find((a) => a.code === cat.code) || { score: 3, target: 4.2, evidence: '-', devAction: '-' };
+                        const gap = Number((rec.target - rec.score).toFixed(1));
+                        return (
+                          <tr key={cat.code} className="hover:bg-slate-50">
+                            <td className="p-2.5 font-mono font-bold">{cat.code}</td>
+                            <td className="p-2.5 text-slate-500">{cat.domainKey}</td>
+                            <td className="p-2.5 font-medium text-slate-900">{cat.titleFa}</td>
+                            <td className="p-2.5"><input type="number" min="1" max={ipmaScaleMax} step="0.1" value={rec.score} onChange={(e) => updateIpmaScore(cat.code, e.target.value)} className="w-16 border border-slate-300 rounded-lg px-2 py-1 text-center font-bold" /></td>
+                            <td className={`p-2.5 font-bold ${gap > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{gap > 0 ? `-${formatNum(gap, 1)}` : 'بدون شکاف'}</td>
+                            <td className="p-2.5 text-slate-600">{rec.evidence}</td>
+                            <td className="p-2.5 text-slate-600">{rec.devAction}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          }
+
+          case 'report': {
+            return (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 no-print">
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#0A192F]">گزارش ماهانه تحلیل شاخص‌های کلیدی عملکرد و ارزیابی وضعیت پروژه</h2>
+                    <p className="text-xs text-slate-500">تاریخ مبنا: {activePeriod.dataDate} | {activeProject.dataSpace === 'demo_sample' ? 'اطلاعات آزمایشی' : 'اطلاعات واقعی پروژه'}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => window.print()} className="inline-flex items-center gap-1.5 bg-[#0A192F] text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-sky-700"><Icons.Printer className="w-4 h-4" /> چاپ / PDF</button>
+                    <button onClick={() => handleExport('report_json')} className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-800 px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-200"><Icons.Download className="w-4 h-4" /> خروجی JSON</button>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 md:p-8 space-y-5 text-xs leading-7 text-slate-700 shadow-sm">
+                  <div className="border-b border-slate-200 pb-4 text-center">
+                    <h1 className="text-lg font-extrabold text-[#0A192F]">گزارش ماهانه تحلیل شاخص‌های کلیدی عملکرد و ارزیابی وضعیت پروژه</h1>
+                    <p className="text-slate-500 mt-1">{activeProject.titleFa} — دوره: {activePeriod.periodLabel} — تاریخ مبنا: {activePeriod.dataDate}</p>
+                  </div>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش اول: خلاصه مدیریتی</h3><p>پیشرفت فیزیکی وزنی پروژه به {formatNum(physKpi?.actualValue, 1)}٪ (در برابر برنامه {formatNum(calcWeightedProgress(activePeriod.wbs, 'plannedPct'), 1)}٪) رسیده است. SPI برابر {formatNum(spiKpi?.actualValue, 2)} و CPI برابر {formatNum(cpiKpi?.actualValue, 2)} می‌باشد.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-2">بخش دوم: خلاصه شاخص‌های کلیدی عملکرد</h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      {computedKpis.slice(0, 8).map((k) => (
+                        <div key={k.code} className="border border-slate-200 rounded-xl p-2.5"><div className="font-bold text-slate-900">{k.titleFa}</div><div className="text-sm font-extrabold text-[#0A192F] mt-0.5">{formatNum(k.actualValue, 2)} {k.unit}</div><div className="text-[10px] text-slate-500">{k.status} | {k.trend}</div></div>
+                      ))}
+                    </div>
+                  </section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش سوم: تحلیل زمان‌بندی</h3><p>پیشرفت فیزیکی واقعی {formatNum(physKpi?.actualValue, 1)}٪، زمانی {formatNum(activePeriod.timeProgressPct, 1)}٪ و مالی {formatNum(activePeriod.financialProgressPct, 1)}٪ است. پیش‌بینی تاریخ اتمام: {activeProject.forecastFinishDate}.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش چهارم: تحلیل مالی</h3><p>مبلغ قرارداد اصلاحی {formatMoney(activeProject.revisedContractValue, activeProject.baseCurrency, displayCurrency)}، هزینه واقعی {formatMoney(activePeriod.ac, activeProject.baseCurrency, displayCurrency)} و مطالبات معوق {formatMoney(activePeriod.finance.overdueReceivables, activeProject.baseCurrency, displayCurrency)} است.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش پنجم: تحلیل مهندسی و اجرایی</h3><p>تأیید مدارک مهندسی: {toFaNum(activePeriod.engineering.approvedDocs)} از {toFaNum(activePeriod.engineering.plannedDocs)} مدرک. تأمین به‌موقع مصالح: {formatNum(getKpi('RES-09')?.actualValue, 1)}٪.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش ششم: نیروی انسانی و ماشین‌آلات</h3><p>بهره‌وری نیروی انسانی {formatNum(getKpi('RES-01')?.actualValue, 3)} و بهره‌برداری ماشین‌آلات {formatNum(getKpi('RES-03')?.actualValue, 1)}٪ ثبت شده است.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش هفتم: ریسک، کیفیت و ایمنی</h3><p>تعداد {toFaNum(activeProject.risks.length)} ریسک فعال (امتیاز کل {toFaNum(riskKpi?.actualValue)})، نرخ CAPA برابر {formatNum(capaKpi?.actualValue, 1)}٪ و حوادث LTI برابر {toFaNum(activePeriod.qhse.lti)}.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش هشتم: تحلیل کایزن</h3><p>{toFaNum(activePeriod.kaizen.pdcaCompleted)} چرخه موفق PDCA با صرفه‌جویی تأییدشده {formatMoney(activePeriod.kaizen.verifiedSaving, activeProject.baseCurrency, displayCurrency)}.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش نهم و دهم: ارزیابی PMBOK 8 و IPMA ICB4</h3><p>انطباق حکمرانی {formatNum(getKpi('GOV-01')?.actualValue, 1)}٪ و میانگین مستند ۲۹ مؤلفه IPMA برابر {formatNum(activeProject.ipmaAssessments.reduce((a, b) => a + b.score, 0) / 29, 2)} از {toFaNum(ipmaScaleMax)}.</p></section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش یازدهم و دوازدهم: تحلیل ریشه‌ای و برنامه اقدامات مدیریتی</h3>
+                    <table className="w-full text-right border border-slate-200 mt-2">
+                      <thead className="bg-slate-50"><tr><th className="p-2 border">شناسه</th><th className="p-2 border">مشکل</th><th className="p-2 border">علت ریشه‌ای</th><th className="p-2 border">اقدام پیشنهادی</th><th className="p-2 border">مسئول</th></tr></thead>
+                      <tbody>{activeProject.issues.map((iss) => (<tr key={iss.id}><td className="p-2 border font-mono">{iss.id}</td><td className="p-2 border">{iss.titleFa}</td><td className="p-2 border">{iss.rootCause}</td><td className="p-2 border">{iss.action}</td><td className="p-2 border">{iss.owner}</td></tr>))}</tbody>
+                    </table>
+                  </section>
+                  <section><h3 className="font-bold text-sm text-[#1e3a5f] mb-1">بخش سیزدهم: جمع‌بندی و پیشنهاد مدیریتی</h3><p>اولویت‌های ماه آینده: ۱) رفع گلوگاه مسیر بحرانی، ۲) تسریع وصول مطالبات قطعی جهت تقویت جریان نقدینگی، ۳) اجرای برنامه نگهداری پیشگیرانه ماشین‌آلات.</p></section>
+                </div>
+              </div>
+            );
+          }
+
+          case 'kpibank': {
+            const filtered = computedKpis.filter((k) => {
+              const mText = k.titleFa.includes(kpiSearch) || k.code.toLowerCase().includes(kpiSearch.toLowerCase()) || k.domain.includes(kpiSearch);
+              const mFw = kpiFrameworkFilter === 'ALL' || k.framework === kpiFrameworkFilter;
+              return mText && mFw;
+            });
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-wrap gap-3 bg-white p-4 rounded-2xl border border-slate-200">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Icons.Search className="w-4 h-4 absolute right-3 top-2.5 text-slate-400" />
+                    <input value={kpiSearch} onChange={(e) => setKpiSearch(e.target.value)} placeholder="جستجو بر اساس کد، عنوان یا حوزه..." className="w-full pr-9 pl-3 py-2 border border-slate-300 rounded-xl text-xs" />
+                  </div>
+                  <select value={kpiFrameworkFilter} onChange={(e) => setKpiFrameworkFilter(e.target.value)} className="border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                    <option value="ALL">همه چارچوب‌ها</option>
+                    <option value="PMBOK 8">PMBOK 8</option>
+                    <option value="کایزن">کایزن</option>
+                    <option value="سفارشی">سفارشی</option>
+                  </select>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto shadow-sm">
+                  <table className="w-full text-right text-xs">
+                    <thead className="bg-slate-50 text-slate-600 border-b">
+                      <tr><th className="p-3">کد</th><th className="p-3">عنوان شاخص</th><th className="p-3">چارچوب</th><th className="p-3">واقعی</th><th className="p-3">هدف</th><th className="p-3">روند</th><th className="p-3">وضعیت</th><th className="p-3">جزئیات</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filtered.map((k) => (
+                        <React.Fragment key={k.code}>
+                          <tr className="hover:bg-slate-50">
+                            <td className="p-3 font-mono font-bold text-[#1e3a5f]">{k.code}</td>
+                            <td className="p-3 font-medium text-slate-900">{k.titleFa}</td>
+                            <td className="p-3 text-slate-500">{k.framework}</td>
+                            <td className="p-3 font-bold">{k.unit === 'ارز پایه' ? formatMoney(k.actualValue, activeProject.baseCurrency, displayCurrency) : `${formatNum(k.actualValue, 2)} ${k.unit}`}</td>
+                            <td className="p-3">{formatNum(k.targetValue, 2)}</td>
+                            <td className="p-3"><TrendBadge trend={k.trend} /></td>
+                            <td className="p-3"><StatusBadge status={k.status} /></td>
+                            <td className="p-3"><button onClick={() => setExpandedKpiCode(expandedKpiCode === k.code ? null : k.code)} className="text-sky-700 font-bold hover:underline flex items-center gap-1">{expandedKpiCode === k.code ? <Icons.ChevronUp className="w-4 h-4" /> : <Icons.ChevronDown className="w-4 h-4" />} مشاهده</button></td>
+                          </tr>
+                          {expandedKpiCode === k.code && (
+                            <tr className="bg-slate-50/90"><td colSpan="8" className="p-4"><div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs"><div><strong>انگلیسی:</strong> {k.titleEn}</div><div><strong>فرمول:</strong> <span className="font-mono bg-white px-1.5 py-0.5 rounded border">{k.formula}</span></div><div><strong>منبع:</strong> {k.source}</div><div className="md:col-span-3"><strong>تفسیر مدیریتی:</strong> {k.interp}</div><div className="md:col-span-3 text-emerald-800"><strong>اقدام پیشنهادی:</strong> {k.action}</div></div></td></tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          }
+
+          case 'io': {
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F]">ورود فایل‌های JSON و CSV</h3>
+                    <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); handleFilesSelected(e.dataTransfer.files); }} className="border-2 border-dashed border-sky-300 rounded-2xl p-8 text-center bg-sky-50/40">
+                      <Icons.UploadCloud className="w-10 h-10 text-sky-600 mx-auto mb-2" />
+                      <p className="text-xs font-bold text-slate-700 mb-3">فایل‌های JSON یا CSV پروژه را اینجا بکشید و رها کنید</p>
+                      <label className="inline-block bg-[#0A192F] text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-sky-700">
+                        انتخاب فایل از سیستم
+                        <input type="file" multiple accept=".json,.csv" onChange={(e) => handleFilesSelected(e.target.files)} className="hidden" />
+                      </label>
+                    </div>
+                    {validationReport && (
+                      <div className="space-y-2 text-xs">
+                        {validationReport.errors.length > 0 && <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl"><strong>خطاها:</strong><ul className="list-disc list-inside mt-1">{validationReport.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
+                        {validationReport.warnings.length > 0 && <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl"><strong>هشدارها ({toFaNum(validationReport.warnings.length)}):</strong><ul className="list-disc list-inside mt-1">{validationReport.warnings.slice(0, 3).map((w, i) => <li key={i}>{w}</li>)}</ul></div>}
+                      </div>
+                    )}
+                    {importPreview && (
+                      <div className="space-y-3 border-t pt-3">
+                        <div className="flex items-center justify-between"><span className="text-xs font-bold">نگاشت ستون‌ها ({importPreview.fileName})</span><button onClick={commitCsvImport} className="bg-emerald-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold">تأیید و ثبت نهایی</button></div>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          {importPreview.headers.map((h) => (
+                            <div key={h} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border"><span className="font-mono text-[11px]">{h}</span><select value={columnMapping[h] || ''} onChange={(e) => setColumnMapping({ ...columnMapping, [h]: e.target.value })} className="border rounded px-1.5 py-0.5 text-[11px]"><option value="">-- بدون نگاشت --</option>{Object.keys(COLUMN_ALIASES).map((k) => <option key={k} value={k}>{k}</option>)}</select></div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F]">خروجی استاندارد (JSON بازگشت‌پذیر و ۶ فایل CSV با UTF-8 BOM)</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                      {[
+                        ['project_json', 'اطلاعات کامل پروژه + تصاویر (JSON)'],
+                        ['kpi_json', 'شاخص‌های عملکردی (JSON)'],
+                        ['report_json', 'گزارش ۱۳بخشی ماهانه (JSON)'],
+                        ['kpi_csv', '۱. بانک شاخص‌ها (CSV)'],
+                        ['finance_csv', '۲. اطلاعات مالی (CSV)'],
+                        ['schedule_csv', '۳. زمان‌بندی و WBS (CSV)'],
+                        ['eng_exec_csv', '۴. مهندسی و اجرایی (CSV)'],
+                        ['resources_csv', '۵. نیروی انسانی و ماشین‌آلات (CSV)'],
+                        ['risk_qhse_csv', '۶. ریسک، کیفیت و ایمنی (CSV)'],
+                      ].map(([key, label]) => (
+                        <button key={key} onClick={() => handleExport(key)} className="flex items-center justify-between p-3 border rounded-xl hover:bg-sky-50 font-medium text-right">
+                          <span>{label}</span><Icons.Download className="w-4 h-4 text-sky-700 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <h3 className="text-sm font-bold text-[#0A192F] mb-3">تاریخچه حسابرسی (Audit Log)</h3>
+                  <div className="space-y-2 text-xs max-h-44 overflow-y-auto">
+                    {auditLogs.map((log) => (
+                      <div key={log.id} className="flex items-center justify-between border-b border-slate-100 pb-2"><div><span className="font-bold text-[#1e3a5f] ml-2">[{log.action}]</span><span>{log.detail}</span></div><span className="text-slate-400 text-[11px]">{log.time}</span></div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          case 'settings': {
+            const handleAddCustomKpi = (e) => {
+              e.preventDefault();
+              setCustomKpis((prev) => [...prev, { ...newKpiForm, target: Number(newKpiForm.target), warning: Number(newKpiForm.warning) }]);
+              showToast('شاخص سفارشی جدید به موتور محاسباتی اضافه شد.', 'success');
+            };
+            return (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F] mb-3">تعریف شاخص کلیدی عملکرد (KPI) جدید</h3>
+                    <form onSubmit={handleAddCustomKpi} className="space-y-3 text-xs">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input value={newKpiForm.code} onChange={(e) => setNewKpiForm({ ...newKpiForm, code: e.target.value })} placeholder="کد شاخص" className="border rounded-xl p-2" required />
+                        <input value={newKpiForm.unit} onChange={(e) => setNewKpiForm({ ...newKpiForm, unit: e.target.value })} placeholder="واحد" className="border rounded-xl p-2" required />
+                      </div>
+                      <input value={newKpiForm.titleFa} onChange={(e) => setNewKpiForm({ ...newKpiForm, titleFa: e.target.value })} placeholder="عنوان فارسی" className="w-full border rounded-xl p-2" required />
+                      <input value={newKpiForm.formula} onChange={(e) => setNewKpiForm({ ...newKpiForm, formula: e.target.value })} placeholder="فرمول (EV, PV, AC, BAC, SPI, CPI, PHYS)" className="w-full border rounded-xl p-2 font-mono text-left" dir="ltr" required />
+                      <div className="grid grid-cols-3 gap-2">
+                        <input type="number" step="0.01" value={newKpiForm.target} onChange={(e) => setNewKpiForm({ ...newKpiForm, target: e.target.value })} className="border rounded-xl p-2" />
+                        <input type="number" step="0.01" value={newKpiForm.warning} onChange={(e) => setNewKpiForm({ ...newKpiForm, warning: e.target.value })} className="border rounded-xl p-2" />
+                        <select value={newKpiForm.polarity} onChange={(e) => setNewKpiForm({ ...newKpiForm, polarity: e.target.value })} className="border rounded-xl p-2"><option value="higher_is_better">افزایش مطلوب</option><option value="lower_is_better">کاهش مطلوب</option></select>
+                      </div>
+                      <button type="submit" className="bg-[#0A192F] text-white px-4 py-2 rounded-xl font-bold hover:bg-sky-700">افزودن به موتور</button>
+                    </form>
+                  </div>
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 text-xs shadow-sm">
+                    <h3 className="text-sm font-bold text-[#0A192F]">تنظیمات مقیاس و قفل دوره</h3>
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <span>وضعیت قفل دوره ({activePeriod.periodLabel}):</span>
+                      <button onClick={toggleSnapshotLock} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold ${activePeriod.isLocked ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                        {activePeriod.isLocked ? <><Icons.Lock className="w-3.5 h-3.5" /> قفل‌شده</> : <><Icons.Unlock className="w-3.5 h-3.5" /> باز</>}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between border-b pb-3">
+                      <span>مقیاس ماتریس ریسک:</span>
+                      <select value={riskScaleMax} onChange={(e) => setRiskScaleMax(Number(e.target.value))} className="border rounded-lg px-2 py-1"><option value={3}>۳ × ۳</option><option value={5}>۵ × ۵</option></select>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>مقیاس امتیازدهی IPMA:</span>
+                      <select value={ipmaScaleMax} onChange={(e) => setIpmaScaleMax(Number(e.target.value))} className="border rounded-lg px-2 py-1"><option value={5}>۱ تا ۵</option><option value={10}>۱ تا ۱۰</option></select>
+                    </div>
+                  </div>
+                </div>
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <div><h3 className="text-sm font-bold text-[#0A192F]">آزمون خودکار صحت محاسبات (Unit Tests)</h3></div>
+                    <button onClick={() => { setUnitTestResults(runAutomatedUnitTests()); showToast('تمام آزمون‌های صحت محاسبات مجدداً اجرا شدند.', 'success'); }} className="inline-flex items-center gap-1.5 bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><Icons.Play className="w-3.5 h-3.5" /> اجرای مجدد</button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-right text-xs">
+                      <thead className="bg-slate-50 text-slate-600 border-b"><tr><th className="p-2.5">شناسه</th><th className="p-2.5">شرح آزمون</th><th className="p-2.5">موردانتظار</th><th className="p-2.5">خروجی موتور</th><th className="p-2.5">نتیجه</th></tr></thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {unitTestResults.map((t) => (
+                          <tr key={t.id}><td className="p-2.5 font-mono font-bold">{t.id}</td><td className="p-2.5 font-medium">{t.title}</td><td className="p-2.5 font-mono">{t.expected}</td><td className="p-2.5 font-mono">{t.actual}</td><td className="p-2.5">{t.pass ? <span className="inline-flex items-center gap-1 text-emerald-700 font-bold"><Icons.CheckCircle className="w-4 h-4" /> PASS</span> : <span className="inline-flex items-center gap-1 text-rose-700 font-bold"><Icons.XCircle className="w-4 h-4" /> FAIL</span>}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          default: return null;
+        }
+      };
+
+      return (
+        <div dir="rtl" className="min-h-screen bg-[#f1f5f9] text-[#0f172a] flex flex-col lg:flex-row">
+          {/* نوار کناری راست‌چین */}
+          <aside className={`fixed inset-y-0 right-0 z-40 w-64 bg-[#0A192F] text-slate-200 transform transition-transform duration-200 lg:static lg:translate-x-0 flex flex-col ${sidebarOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h1 className="text-sm font-extrabold text-white">هوشمندساز عملکرد پروژه</h1>
+                <p className="text-[10px] text-sky-400 mt-0.5">Kaizen • PMBOK 8 • IPMA ICB4</p>
+              </div>
+              <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-slate-400 hover:text-white"><Icons.X className="w-5 h-5" /></button>
+            </div>
+            <nav className="flex-1 overflow-y-auto p-2.5 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const IconComp = item.icon;
+                const active = activePage === item.id;
+                return (
+                  <button key={item.id} onClick={() => { setActivePage(item.id); setSidebarOpen(false); }} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-colors text-right ${active ? 'bg-sky-600 text-white shadow-sm font-bold' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}>
+                    <IconComp className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="p-3 border-t border-slate-800 text-[10px] text-slate-400">نسخه مستقل HTML آماده GitHub Pages</div>
+          </aside>
+
+          {/* محتوای اصلی */}
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-4 py-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700"><Icons.Menu className="w-5 h-5" /></button>
+                  <div className="flex items-center bg-slate-100 rounded-xl p-1 text-xs">
+                    <button onClick={() => setWorkspaceMode('demo_sample')} className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${workspaceMode === 'demo_sample' ? 'bg-amber-500 text-white' : 'text-slate-600'}`}>اطلاعات آزمایشی</button>
+                    <button onClick={() => setWorkspaceMode('production')} className={`px-2.5 py-1 rounded-lg font-bold transition-colors ${workspaceMode === 'production' ? 'bg-emerald-600 text-white' : 'text-slate-600'}`}>اطلاعات واقعی پروژه</button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {activeProject && (
+                    <>
+                      <select value={activeProject.projectId} onChange={(e) => setSelectedProjectId(e.target.value)} className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white font-bold max-w-[200px]">
+                        {visibleProjects.map((p) => <option key={p.projectId} value={p.projectId}>{p.titleFa}</option>)}
+                      </select>
+                      <select value={selectedPeriodIdx} onChange={(e) => setSelectedPeriodIdx(Number(e.target.value))} className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+                        {activeProject.periods.map((per, idx) => <option key={per.periodKey} value={idx}>{per.periodLabel} {per.isLocked ? '🔒' : ''}</option>)}
+                      </select>
+                      <select value={wbsFilter} onChange={(e) => setWbsFilter(e.target.value)} className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+                        <option value="ALL">کل ساختار شکست کار</option>
+                        {activePeriod?.wbs.map((w) => <option key={w.wbsCode} value={w.wbsCode}>{w.nameFa}</option>)}
+                      </select>
+                      <select value={displayCurrency} onChange={(e) => setDisplayCurrency(e.target.value)} className="border border-slate-300 rounded-xl px-2.5 py-1.5 bg-white">
+                        {Object.entries(CURRENCY_META).map(([c, m]) => <option key={c} value={c}>{m.label}</option>)}
+                      </select>
+                      <button onClick={() => setShowImportModal(true)} className="inline-flex items-center gap-1.5 bg-gradient-to-l from-sky-600 to-emerald-600 text-white px-3 py-1.5 rounded-xl font-bold hover:opacity-95 shadow-sm">
+                        <Icons.Upload className="w-3.5 h-3.5" /> ورود فایل
+                      </button>
+                      <button onClick={() => setShowExportModal(true)} className="inline-flex items-center gap-1.5 bg-gradient-to-l from-amber-500 to-amber-600 text-[#0A192F] px-3 py-1.5 rounded-xl font-bold hover:opacity-95 shadow-sm">
+                        <Icons.Download className="w-3.5 h-3.5" /> خروجی گرفتن
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </header>
+
+            {toastMsg && (
+              <div className={`mx-4 mt-3 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between shadow ${toastMsg.type === 'error' ? 'bg-rose-600 text-white' : 'bg-[#0A192F] text-white'}`}>
+                <span>{toastMsg.msg}</span>
+                <button onClick={() => setToastMsg(null)}><Icons.X className="w-4 h-4" /></button>
+              </div>
+            )}
+
+            <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">
+              {renderPageContent()}
+              {activeProject && (
+                <ProjectImageGallery
+                  images={activeProject.images || []}
+                  onAddImage={handleAddProjectImage}
+                  onDeleteImage={handleDeleteProjectImage}
+                  onUpdateImageUrl={handleUpdateProjectImageUrl}
+                  onCopyLink={() => showToast('لینک تصویر در حافظه کپی شد.', 'info')}
+                />
+              )}
+            </main>
+          </div>
+
+          {/* مودال ورود فایل */}
+          {showImportModal && (
+            <div onClick={() => setShowImportModal(false)} className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+                <div className="bg-[#0A192F] text-white px-5 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2"><Icons.UploadCloud className="w-5 h-5 text-sky-400" /><h3 className="text-sm font-extrabold">ورود سریع فایل‌های JSON و CSV پروژه</h3></div>
+                  <button onClick={() => setShowImportModal(false)} className="text-slate-400 hover:text-white"><Icons.X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-5 overflow-y-auto space-y-4">
+                  <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); handleFilesSelected(e.dataTransfer.files); }} className="border-2 border-dashed border-sky-300 rounded-2xl p-8 text-center bg-sky-50/40">
+                    <Icons.UploadCloud className="w-10 h-10 text-sky-600 mx-auto mb-2" />
+                    <p className="text-xs font-bold text-slate-700 mb-3">فایل‌های JSON یا CSV پروژه را اینجا بکشید و رها کنید</p>
+                    <label className="inline-block bg-[#0A192F] text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer hover:bg-sky-700">
+                      انتخاب فایل از سیستم
+                      <input type="file" multiple accept=".json,.csv" onChange={(e) => handleFilesSelected(e.target.files)} className="hidden" />
+                    </label>
+                  </div>
+                  {validationReport && (
+                    <div className="space-y-2 text-xs">
+                      {validationReport.errors.length > 0 && <div className="bg-rose-50 border border-rose-200 text-rose-800 p-3 rounded-xl"><strong>خطاها:</strong><ul className="list-disc list-inside mt-1">{validationReport.errors.map((e, i) => <li key={i}>{e}</li>)}</ul></div>}
+                      {validationReport.warnings.length > 0 && <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl"><strong>هشدارها:</strong><ul className="list-disc list-inside mt-1">{validationReport.warnings.slice(0, 3).map((w, i) => <li key={i}>{w}</li>)}</ul></div>}
+                    </div>
+                  )}
+                  {importPreview && (
+                    <div className="space-y-3 border-t pt-3">
+                      <div className="flex items-center justify-between"><span className="text-xs font-bold">نگاشت ستون‌ها ({importPreview.fileName})</span><button onClick={commitCsvImport} className="bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-xs font-bold">تأیید و ثبت نهایی</button></div>
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {importPreview.headers.map((h) => (
+                          <div key={h} className="flex items-center justify-between bg-slate-50 p-2 rounded-lg border"><span className="font-mono text-[11px]">{h}</span><select value={columnMapping[h] || ''} onChange={(e) => setColumnMapping({ ...columnMapping, [h]: e.target.value })} className="border rounded px-1.5 py-0.5 text-[11px]"><option value="">-- بدون نگاشت --</option>{Object.keys(COLUMN_ALIASES).map((k) => <option key={k} value={k}>{k}</option>)}</select></div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* مودال خروجی گرفتن */}
+          {showExportModal && (
+            <div onClick={() => setShowExportModal(false)} className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden">
+                <div className="bg-[#0A192F] text-white px-5 py-4 flex items-center justify-between">
+                  <div className="flex items-center gap-2"><Icons.Download className="w-5 h-5 text-amber-400" /><h3 className="text-sm font-extrabold">خروجی گرفتن از فایل‌ها (JSON و CSV استاندارد فارسی)</h3></div>
+                  <button onClick={() => setShowExportModal(false)} className="text-slate-400 hover:text-white"><Icons.X className="w-5 h-5" /></button>
+                </div>
+                <div className="p-5 space-y-3">
+                  <p className="text-xs text-slate-500">فایل‌های CSV با کدگذاری UTF-8 BOM (نمایش بی‌نقص فارسی در Excel) و فایل JSON پروژه شامل گالری تصاویر صادر می‌شوند.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    {[
+                      ['project_json', 'اطلاعات کامل پروژه + تصاویر (JSON)'],
+                      ['kpi_json', 'شاخص‌های عملکردی (JSON)'],
+                      ['report_json', 'گزارش ۱۳بخشی ماهانه (JSON)'],
+                      ['kpi_csv', 'بانک شاخص‌ها (CSV)'],
+                      ['finance_csv', 'اطلاعات مالی و نقدینگی (CSV)'],
+                      ['schedule_csv', 'زمان‌بندی و WBS (CSV)'],
+                      ['eng_exec_csv', 'مهندسی و اجرایی (CSV)'],
+                      ['resources_csv', 'نیروی انسانی و ماشین‌آلات (CSV)'],
+                      ['risk_qhse_csv', 'ریسک، کیفیت و ایمنی (CSV)'],
+                    ].map(([key, label]) => (
+                      <button key={key} onClick={() => handleExport(key)} className="flex items-center justify-between p-3 border rounded-xl hover:bg-sky-50 hover:border-sky-300 font-bold text-[#0A192F] text-right">
+                        <span>{label}</span><Icons.Download className="w-4 h-4 text-sky-600 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Error Boundary جهت جلوگیری از صفحه سفید در صورت بروز خطای غیرمنتظره
+    class ErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { hasError: false, errMsg: '' }; }
+      static getDerivedStateFromError(error) { return { hasError: true, errMsg: error.message }; }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div dir="rtl" className="min-h-screen flex items-center justify-center bg-slate-100 p-6">
+              <div className="bg-white border border-rose-200 rounded-2xl p-6 max-w-md text-center shadow">
+                <h2 className="text-rose-700 font-bold text-base mb-2">خطا در اجرای داشبورد</h2>
+                <p className="text-xs text-slate-600 mb-4">{this.state.errMsg}</p>
+                <button onClick={() => { localStorage.clear(); window.location.reload(); }} className="bg-[#0A192F] text-white px-4 py-2 rounded-xl text-xs font-bold">بازنشانی و بارگذاری مجدد</button>
+              </div>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    window.onload = function () {
+      const rootEl = document.getElementById('root');
+      if (rootEl && window.ReactDOM) {
+        ReactDOM.createRoot(rootEl).render(
+          <ErrorBoundary>
+            <App />
+          </ErrorBoundary>
+        );
+      }
+    };
+  </script>
+</body>
+</html>
